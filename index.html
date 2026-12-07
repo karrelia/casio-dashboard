@@ -1,473 +1,549 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="uk">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <title>CASIO</title>
+  <meta name="apple-mobile-web-app-title" content="CASIO">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <title>CASIO · ДІМ</title>
+  <!--
+    Розраховано на iPad 2 (iOS 9.3.5, Safari 9, 1024×768):
+    лише ES5, без CSS-змінних, без flex-gap та inset, шрифти локальні у форматі WOFF.
+  -->
   <style>
-    @font-face {
-      font-family: 'DSEG7';
-      src: url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-Regular.woff2') format('woff2'),
-           url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-Regular.woff') format('woff');
-    }
+    @font-face { font-family:'DSEG7'; src:url('fonts/DSEG7Classic-Bold.woff') format('woff'); }
+    @font-face { font-family:'Plex'; font-weight:400; src:url('fonts/ibm-plex-mono-latin-400-normal.woff') format('woff');
+      unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212; }
+    @font-face { font-family:'Plex'; font-weight:400; src:url('fonts/ibm-plex-mono-cyrillic-400-normal.woff') format('woff');
+      unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+    @font-face { font-family:'Plex'; font-weight:600; src:url('fonts/ibm-plex-mono-latin-600-normal.woff') format('woff');
+      unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212; }
+    @font-face { font-family:'Plex'; font-weight:600; src:url('fonts/ibm-plex-mono-cyrillic-600-normal.woff') format('woff');
+      unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
   </style>
-  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
-  <!-- Estilos de tema inyectados por JS -->
   <style id="theme-style"></style>
   <style>
-    * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-    html, body { width:100%; height:100%; overflow:hidden; }
+    * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:rgba(0,0,0,0); }
+    html, body { width:100%; height:100%; overflow:hidden; background:#000; }
+    body { font-family:'Plex','Courier New',monospace; -webkit-text-size-adjust:100%; -webkit-user-select:none; }
 
-    body {
-      display:-webkit-flex; display:flex;
-      -webkit-align-items:center; align-items:center;
-      -webkit-justify-content:center; justify-content:center;
-      font-family: 'Share Tech Mono','Courier New',monospace;
-    }
+    .row { display:-webkit-flex; display:flex; -webkit-flex-direction:row; flex-direction:row; -webkit-align-items:center; align-items:center; }
+    .col { display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column; }
+    .grow { -webkit-flex:1; flex:1; min-width:0; min-height:0; }
+    .seg { font-family:'DSEG7','Courier New',monospace; font-weight:normal; line-height:1; }
+    .up { text-transform:uppercase; }
+    .hide { display:none !important; }
 
-    .watch {
-      width:92vw; height:88vh;
-      border-width:2px; border-style:solid; border-radius:6px;
-      position:relative;
-      display:-webkit-flex; display:flex;
-      -webkit-flex-direction:column; flex-direction:column;
-      overflow:hidden;
-    }
+    #stage { position:absolute; left:0; top:0; padding:8px; -webkit-transform-origin:0 0; transform-origin:0 0; }
+    .watch { width:100%; height:100%; position:relative; overflow:hidden; border-width:2px; border-style:solid; border-radius:8px; }
+    .watch-inner { position:absolute; top:5px; left:5px; right:5px; bottom:5px; border-width:1px; border-style:solid; border-radius:5px; pointer-events:none; }
+    .bd { border-style:solid; border-width:0; }
 
-    .watch-inner {
-      position:absolute; inset:5px;
-      border-width:1px; border-style:solid; border-radius:4px;
-      pointer-events:none; z-index:1;
-    }
+    /* ── ЗАГОЛОВОК ── */
+    .header { height:46px; padding:0 14px 0 20px; border-bottom-width:1px; position:relative; }
+    .brand { font-size:13px; letter-spacing:0.22em; white-space:nowrap; }
+    #alert-chip { font-size:13px; letter-spacing:0.12em; padding:5px 12px; margin:0 12px; border-radius:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center; }
+    .mode-btn { font-family:'Plex','Courier New',monospace; font-size:12px; letter-spacing:0.12em; background:none;
+      border-width:1px; border-style:solid; border-radius:2px; padding:7px 9px; margin-left:6px; cursor:pointer; outline:none; }
 
-    /* HEADER */
-    .header {
-      display:-webkit-flex; display:flex;
-      -webkit-flex-direction:row; flex-direction:row;
-      -webkit-align-items:center; align-items:center;
-      -webkit-justify-content:space-between; justify-content:space-between;
-      padding:1.2vh 2.5vw 0.8vh;
-      border-bottom-width:1px; border-bottom-style:solid;
-      position:relative; z-index:2;
-    }
-    .h-label { font-size:1vw; letter-spacing:0.22em; text-transform:uppercase; }
-    .modes { display:-webkit-flex; display:flex; gap:0.6vw; }
-    .mode-btn {
-      font-family:'Share Tech Mono','Courier New',monospace;
-      font-size:0.85vw; letter-spacing:0.15em; cursor:pointer;
-      background:none; border-width:1px; border-style:solid;
-      padding:0.3vh 0.7vw; border-radius:2px;
-      -webkit-user-select:none; user-select:none;
-    }
+    /* ── ТРИВОГА ── */
+    #alert-banner { height:70px; padding:0 22px; }
+    #alert-banner .ab-title { font-size:30px; font-weight:600; letter-spacing:0.08em; }
+    #alert-banner .ab-sub { font-size:15px; letter-spacing:0.12em; margin-left:18px; }
+    #alert-banner .ab-timer { font-size:38px; margin-left:auto; }
+    .pulse { -webkit-animation:pulse 2s ease-in-out infinite; animation:pulse 2s ease-in-out infinite; }
+    @-webkit-keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.55} }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.55} }
 
-    /* HORA */
-    .time-block {
-      display:-webkit-flex; display:flex;
-      -webkit-flex-direction:column; flex-direction:column;
-      -webkit-align-items:center; align-items:center;
-      -webkit-justify-content:center; justify-content:center;
-      -webkit-flex:1.3; flex:1.3;
-      border-bottom-width:1px; border-bottom-style:solid;
-      position:relative; z-index:2;
-    }
+    /* ── ГОДИННИК + ПОГОДА ЗАРАЗ ── */
+    .top { -webkit-flex:1.35; flex:1.35; min-height:0; border-bottom-width:1px; -webkit-align-items:stretch; align-items:stretch; }
+    .clock-box { -webkit-justify-content:center; justify-content:center; -webkit-align-items:center; align-items:center; border-right-width:1px; }
+    .lcd { position:relative; }
+    .lcd .ghost { position:absolute; right:0; top:0; }
+    .lcd .real { position:relative; } /* інакше «тінь» перекриває цифри */
+    #clock-real, #clock-ghost { font-size:148px; letter-spacing:0.02em; }
+    #sec-real, #sec-ghost { font-size:46px; }
+    .sec-wrap { margin-left:14px; -webkit-align-self:flex-end; align-self:flex-end; margin-bottom:4px; }
+    .blink { -webkit-animation:blink 1s step-end infinite; animation:blink 1s step-end infinite; }
+    @-webkit-keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.08} }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.08} }
+    .date-row { margin-top:22px; font-size:24px; letter-spacing:0.18em; }
+    .date-row span + span { margin-left:26px; }
 
-    .lcd-wrap { position:relative; display:inline-block; line-height:1; }
-    .lcd-ghost {
-      font-family:'DSEG7','Courier New',monospace;
-      font-size:20vw; letter-spacing:0.04em;
-      position:absolute; top:0; left:0; pointer-events:none;
-    }
-    .lcd-real {
-      font-family:'DSEG7','Courier New',monospace;
-      font-size:20vw; letter-spacing:0.04em; position:relative;
-    }
-    .sep-blink {
-      -webkit-animation:blink 1s step-end infinite;
-      animation:blink 1s step-end infinite;
-    }
-    @-webkit-keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.06} }
-    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.06} }
+    .now-box { width:372px; padding:12px 22px 10px; }
+    .p-label { font-size:12px; letter-spacing:0.28em; padding-bottom:6px; margin-bottom:8px; border-bottom-width:1px; white-space:nowrap; overflow:hidden; }
+    .now-main { margin-top:4px; }
+    .now-main svg { margin-right:14px; }
+    #now-temp .seg { font-size:80px; }
+    .deg { font-size:26px; -webkit-align-self:flex-start; align-self:flex-start; margin-left:6px; }
+    .now-desc { margin-top:10px; font-size:19px; font-weight:600; letter-spacing:0.08em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .now-meta { margin-top:6px; font-size:14.5px; line-height:1.75; letter-spacing:0.03em; white-space:nowrap; }
+    .now-meta b { font-weight:600; }
 
-    .date-row { display:-webkit-flex; display:flex; gap:4vw; margin-top:5vh; }
-    .date-chip { font-size:3vw; letter-spacing:0.22em; text-transform:uppercase; }
+    /* ── ПРОГНОЗ ── */
+    .forecast { height:118px; border-bottom-width:1px; -webkit-align-items:stretch; align-items:stretch; }
+    .fc-cell { -webkit-flex:1; flex:1; min-width:0; -webkit-align-items:center; align-items:center; -webkit-justify-content:center; justify-content:center; }
+    .fc-cell + .fc-cell { border-left-width:1px; }
+    .fc-sep { width:3px; border-left-width:1px; border-right-width:1px; }
+    .fc-when { font-size:13px; letter-spacing:0.1em; white-space:nowrap; }
+    .fc-cell svg { margin:5px 0 4px; }
+    .fc-t { font-size:22px; }
+    .fc-t small { font-size:15px; }
+    .fc-pop { font-size:11.5px; margin-top:5px; letter-spacing:0.05em; }
 
-    /* DOS COLUMNAS */
-    .bottom {
-      display:-webkit-flex; display:flex;
-      -webkit-flex-direction:row; flex-direction:row;
-      -webkit-flex:1; flex:1;
-      position:relative; z-index:2; min-height:0;
-    }
-    .panel {
-      -webkit-flex:1; flex:1;
-      display:-webkit-flex; display:flex;
-      -webkit-flex-direction:column; flex-direction:column;
-      padding:1.5vh 2.5vw; overflow:hidden;
-    }
-    .panel-left { border-right-width:1px; border-right-style:solid; }
-    .panel-label {
-      font-size:0.9vw; letter-spacing:0.3em; text-transform:uppercase;
-      margin-bottom:1vh;
-      border-bottom-width:1px; border-bottom-style:solid;
-      padding-bottom:0.5vh;
-    }
+    /* ── ПОДІЇ + КУРС ── */
+    .bottom { -webkit-flex:1; flex:1; min-height:0; -webkit-align-items:stretch; align-items:stretch; }
+    .agenda { padding:10px 20px 4px 22px; }
+    .ag-list { overflow:hidden; }
+    .ag-day { font-size:12px; letter-spacing:0.2em; margin:5px 0 1px; }
+    .ag-day:first-child { margin-top:0; }
+    .ag-ev { -webkit-align-items:baseline; align-items:baseline; padding:1px 0; }
+    .ag-time { width:96px; -webkit-flex-shrink:0; flex-shrink:0; font-size:15px; }
+    .ag-title { font-size:17px; letter-spacing:0.03em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .ag-cal { font-size:11px; letter-spacing:0.1em; margin-left:10px; -webkit-flex-shrink:0; flex-shrink:0; }
+    .msg { font-size:14px; letter-spacing:0.12em; line-height:1.6; }
 
-    /* CLIMA */
-    .temp-wrap { position:relative; display:inline-block; line-height:1; }
-    .temp-ghost {
-      font-family:'DSEG7','Courier New',monospace;
-      font-size:9vw; letter-spacing:0.04em;
-      position:absolute; top:0; left:0;
-    }
-    .temp-real {
-      font-family:'DSEG7','Courier New',monospace;
-      font-size:9vw; letter-spacing:0.04em; position:relative;
-    }
-    .temp-real sup { font-size:2.5vw; vertical-align:super; opacity:0.75; font-family:'Share Tech Mono','Courier New',monospace; }
-    .w-desc { margin-top:0.8vh; font-size:1.05vw; letter-spacing:0.1em; text-transform:uppercase; }
-    .w-meta { margin-top:0.6vh; font-size:1.05vw; line-height:1.9; }
+    .side { width:300px; border-left-width:1px; padding:10px 20px 8px; }
+    .rate { margin-bottom:10px; -webkit-align-items:baseline; align-items:baseline; }
+    .rate-cc { width:52px; font-size:15px; letter-spacing:0.12em; }
+    .rate-v { font-size:30px; }
+    .rate-d { font-size:13px; margin-left:auto; white-space:nowrap; }
+    .status { font-size:11px; letter-spacing:0.12em; margin-top:auto; padding-top:6px; border-top-width:1px; white-space:nowrap; overflow:hidden; }
 
-    /* AGENDA */
-    .ev-list {
-      display:-webkit-flex; display:flex;
-      -webkit-flex-direction:column; flex-direction:column;
-      gap:0.55vh; overflow:hidden;
-    }
-    .ev {
-      display:-webkit-flex; display:flex;
-      -webkit-flex-direction:column; flex-direction:column;
-      gap:0.2vh; padding:0.5vh 0.8vw;
-      border-width:1px; border-style:solid;
-      background:rgba(0,0,0,0.2);
-    }
-    .ev-meta {
-      display:-webkit-flex; display:flex;
-      -webkit-flex-direction:row; flex-direction:row;
-      -webkit-align-items:center; align-items:center;
-      gap:0.8vw;
-    }
-    .ev-date { font-size:0.9vw; -webkit-flex-shrink:0; flex-shrink:0; min-width:4.5vw; letter-spacing:0.05em; }
-    .ev-time { font-size:0.9vw; -webkit-flex-shrink:0; flex-shrink:0; letter-spacing:0.04em; }
-    .ev-cal  { font-size:0.8vw; letter-spacing:0.06em; margin-left:auto; -webkit-flex-shrink:0; flex-shrink:0; }
-    .ev-title { font-size:1.15vw; letter-spacing:0.04em; white-space:normal; word-break:break-word; line-height:1.3; }
-    .msg { font-size:1.1vw; letter-spacing:0.1em; text-transform:uppercase; }
+    /* ── ПОРТРЕТНА ОРІЄНТАЦІЯ ── */
+    .portrait .top { -webkit-flex-direction:column; flex-direction:column; -webkit-flex:0 0 auto; flex:0 0 auto; }
+    .portrait .clock-box { border-right-width:0; border-bottom-width:1px; padding:26px 0 22px; }
+    .portrait .now-box { width:auto; }
+    .portrait #clock-real, .portrait #clock-ghost { font-size:170px; }
+    .portrait .brand, .portrait .fc-h4, .portrait .fc-h5 { display:none; }
+    .portrait #alert-chip { margin-left:0; }
+
+    /* ── НІЧНИЙ РЕЖИМ ── */
+    #night { position:absolute; left:0; top:0; right:0; bottom:0; background:#000; opacity:0.62; pointer-events:none; display:none; }
+    .is-night #night { display:block; }
+    .is-night .blink { -webkit-animation:none; animation:none; }
+
+    /* ── ПАРОЛЬ ── */
+    #pass-overlay { position:absolute; left:0; top:0; right:0; bottom:0; z-index:10; -webkit-justify-content:center; justify-content:center; -webkit-align-items:center; align-items:center; }
+    #pass-overlay input { background:transparent; border-width:1px; border-style:solid; border-radius:3px; padding:10px 14px; margin:16px 0;
+      font-family:'Plex',monospace; font-size:28px; width:420px; text-align:center; outline:none; }
+    #pass-overlay .mode-btn { font-size:20px; padding:10px 30px; }
   </style>
 </head>
 <body>
-<div class="watch" id="watch">
-  <div class="watch-inner" id="watch-inner"></div>
+<div id="stage">
+<div class="watch col" id="watch">
+  <div class="watch-inner bd"></div>
 
-  <div class="header" id="header">
-    <span class="h-label" id="h-left">&#9679; CASIO &nbsp;&#183;&nbsp; WORLD TIME</span>
-    <span class="h-label" id="seconds">--</span>
-    <div class="modes">
-      <button class="mode-btn" id="btn-green" onclick="setTheme('green')">GRN</button>
-      <button class="mode-btn" id="btn-blue"  onclick="setTheme('blue')">BLU</button>
-      <button class="mode-btn" id="btn-mono"  onclick="setTheme('mono')">B&amp;W</button>
+  <div class="header row bd">
+    <div class="brand lbl">&#9679; CASIO &nbsp;&#183;&nbsp; ДІМ</div>
+    <div class="grow row" style="-webkit-justify-content:center;justify-content:center;"><div id="alert-chip" class="dim">ТРИВОГА: ПЕРЕВІРКА_</div></div>
+    <div class="row">
+      <button class="mode-btn" id="btn-green" onclick="setTheme('green')">ЗЕЛ</button>
+      <button class="mode-btn" id="btn-blue"  onclick="setTheme('blue')">СИН</button>
+      <button class="mode-btn" id="btn-amber" onclick="setTheme('amber')">ЯНТ</button>
+      <button class="mode-btn" id="btn-mono"  onclick="setTheme('mono')">Ч/Б</button>
+      <button class="mode-btn" id="btn-night" onclick="toggleNight()">НІЧ</button>
     </div>
   </div>
 
-  <div class="time-block" id="time-block">
-    <div class="lcd-wrap">
-      <div class="lcd-ghost" id="clock-ghost">88<span>:</span>88</div>
-      <div class="lcd-real"  id="clock-real">00<span class="sep-blink">:</span>00</div>
+  <div id="alert-banner" class="row inv hide">
+    <div class="ab-title" id="ab-title">ПОВІТРЯНА ТРИВОГА</div>
+    <div class="ab-sub" id="ab-sub"></div>
+    <div class="ab-timer seg" id="ab-timer"></div>
+  </div>
+
+  <div class="top row bd">
+    <div class="clock-box grow col bd">
+      <div class="row">
+        <div class="lcd">
+          <div class="seg ghost off" id="clock-ghost">88:88</div>
+          <div class="seg real on glow2" id="clock-real">00<span class="blink">:</span>00</div>
+        </div>
+        <div class="lcd sec-wrap">
+          <div class="seg ghost off" id="sec-ghost">88</div>
+          <div class="seg real on" id="sec-real">00</div>
+        </div>
+      </div>
+      <div class="date-row row up">
+        <span class="dim" id="date-dow">--</span>
+        <span class="on" id="date-full">--</span>
+      </div>
     </div>
-    <div class="date-row">
-      <div class="date-chip" id="date-day">DOM</div>
-      <div class="date-chip" id="date-full">--</div>
+
+    <div class="now-box col">
+      <div class="p-label lbl bd" id="now-label">&#9650; ПОГОДА</div>
+      <div id="now-body"><div class="msg dim">ЗАВАНТАЖЕННЯ_</div></div>
     </div>
   </div>
 
-  <div class="bottom">
-    <div class="panel panel-left" id="panel-left">
-      <div class="panel-label" id="panel-label-left">&#9650; WEATHER / BUE</div>
-      <div id="weather-section"><div class="msg" id="w-msg">LOADING_</div></div>
+  <div class="forecast row bd" id="forecast"></div>
+
+  <div class="bottom row">
+    <div class="agenda grow col">
+      <div class="p-label lbl bd">&#9632; ПОДІЇ &#8212; НАЙБЛИЖЧІ 7 ДНІВ</div>
+      <div class="ag-list grow" id="agenda"><div class="msg dim">ЗАВАНТАЖЕННЯ_</div></div>
     </div>
-    <div class="panel" id="panel-right">
-      <div class="panel-label" id="panel-label-right">&#9632; SCHEDULE &#8212; NEXT 7 DAYS</div>
-      <div class="ev-list" id="agenda-list"><div class="msg">LOADING_</div></div>
+    <div class="side col bd">
+      <div class="p-label lbl bd" id="rates-label">&#9670; КУРС НБУ</div>
+      <div id="rates"><div class="msg dim">ЗАВАНТАЖЕННЯ_</div></div>
+      <div class="status lbl bd" id="status">&#8203;</div>
     </div>
   </div>
 
-  <!-- Password overlay -->
-  <div id="pass-overlay" style="display:none;position:absolute;inset:0;z-index:100;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;gap:12px;">
-    <div id="pass-label" style="font-family:'Share Tech Mono',monospace;font-size:3vw;letter-spacing:0.1em;">ENTER PASSWORD</div>
-    <input id="pass-input" type="password" autocomplete="off" onkeydown="if(event.keyCode===13)submitPass();" style="background:transparent;border-width:1px;border-style:solid;border-radius:3px;padding:8px 14px;font-family:'Share Tech Mono',monospace;font-size:3.5vw;width:50vw;text-align:center;outline:none;" />
-    <div id="pass-btn" style="font-family:'Share Tech Mono',monospace;font-size:3vw;padding:8px 24px;border-width:1px;border-style:solid;border-radius:3px;cursor:pointer;letter-spacing:0.15em;" onclick="submitPass()">OK</div>
-    <div id="pass-err" style="font-size:2.5vw;opacity:0.6;min-height:1em;"></div>
+  <div id="night"></div>
+
+  <div id="pass-overlay" class="col hide">
+    <div class="on" style="font-size:24px;letter-spacing:0.15em;">ПАРОЛЬ ДО КАЛЕНДАРЯ</div>
+    <input id="pass-input" class="on" type="password" autocomplete="off" onkeydown="if(event.keyCode===13)submitPass();">
+    <button class="mode-btn act" onclick="submitPass()">OK</button>
   </div>
+</div>
 </div>
 
 <script>
-  var LAT=-34.6037, LON=-58.3816;
-  var DIAS =['DOM','LUN','MAR','MIÉ','JUE','VIE','SÁB'];
-  var MESES=['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
-  var WMO={0:'CLEAR',1:'MOSTLY CLR',2:'PART CLOUD',3:'OVERCAST',
-    45:'FOG',48:'FREEZE FOG',51:'DRIZZLE',53:'DRIZZLE+',55:'DRIZZLE++',
-    61:'RAIN',63:'RAIN+',65:'RAIN++',71:'SNOW',73:'SNOW+',75:'SNOW++',
-    80:'SHOWERS',81:'SHOWERS+',82:'SHOWERS++',85:'SNOWFALL',
-    95:'THUNDER',96:'HAIL',99:'HAIL+'};
+// ═══ НАЛАШТУВАННЯ ЕКРАНА ═══════════════════════════════════════════
+var NIGHT_FROM = 23;       // нічне затемнення з 23:00 ...
+var NIGHT_TO   = 7;        // ... до 07:00 (дотик до екрана — яскравість на 1 хв)
+var RELOAD_AT  = '04:05';  // щоденне перезавантаження сторінки (звільняє пам'ять Safari)
+var ALLCLEAR_MIN = 10;     // скільки хвилин показувати «ВІДБІЙ ТРИВОГИ»
+// ═══════════════════════════════════════════════════════════════════
 
-  // ── TEMAS (colores directos, sin CSS variables) ────────────
-  var THEMES = {
-    green: {
-      bodyBg:    '#0A0A08',
-      screenBg:  '#141F0C',
-      segOn:     '#B8D870',
-      segOff:    '#1E2E10',
-      segDim:    '#4A6228',
-      border:    '#3A5220',
-      label:     '#527030',
-      glow:      'rgba(168,210,80,0.35)',
-      scanline:  'rgba(0,0,0,0.22)'
-    },
-    blue: {
-      bodyBg:    '#05080F',
-      screenBg:  '#0A1020',
-      segOn:     '#70B8FF',
-      segOff:    '#0E1E32',
-      segDim:    '#204060',
-      border:    '#1A4070',
-      label:     '#2A5080',
-      glow:      'rgba(80,160,255,0.35)',
-      scanline:  'rgba(0,0,0,0.22)'
-    },
-    mono: {
-      bodyBg:    '#050505',
-      screenBg:  '#0F0F0F',
-      segOn:     '#DEDEDE',
-      segOff:    '#1C1C1C',
-      segDim:    '#4A4A4A',
-      border:    '#333333',
-      label:     '#444444',
-      glow:      'rgba(210,210,210,0.2)',
-      scanline:  'rgba(0,0,0,0.28)'
+var DOW_S = ['НД','ПН','ВТ','СР','ЧТ','ПТ','СБ'];
+var DOW_L = ['НЕДІЛЯ','ПОНЕДІЛОК','ВІВТОРОК','СЕРЕДА','ЧЕТВЕР','ПʼЯТНИЦЯ','СУБОТА'];
+var MON_G = ['СІЧНЯ','ЛЮТОГО','БЕРЕЗНЯ','КВІТНЯ','ТРАВНЯ','ЧЕРВНЯ','ЛИПНЯ','СЕРПНЯ','ВЕРЕСНЯ','ЖОВТНЯ','ЛИСТОПАДА','ГРУДНЯ'];
+var WMO = {0:'ЯСНО',1:'МАЙЖЕ ЯСНО',2:'МІНЛИВА ХМАРНІСТЬ',3:'ПОХМУРО',45:'ТУМАН',48:'ТУМАН, ІНІЙ',
+  51:'СЛАБКА МРЯКА',53:'МРЯКА',55:'СИЛЬНА МРЯКА',56:'ЛЕДЯНА МРЯКА',57:'ЛЕДЯНА МРЯКА',
+  61:'НЕВЕЛИКИЙ ДОЩ',63:'ДОЩ',65:'СИЛЬНИЙ ДОЩ',66:'ЛЕДЯНИЙ ДОЩ',67:'ЛЕДЯНИЙ ДОЩ',
+  71:'НЕВЕЛИКИЙ СНІГ',73:'СНІГ',75:'СИЛЬНИЙ СНІГ',77:'СНІЖНА КРУПА',
+  80:'КОРОТКОЧАСНИЙ ДОЩ',81:'ЗЛИВА',82:'СИЛЬНА ЗЛИВА',85:'СНІГОПАД',86:'СИЛЬНИЙ СНІГОПАД',
+  95:'ГРОЗА',96:'ГРОЗА З ГРАДОМ',99:'ГРОЗА З ГРАДОМ'};
+
+// ── Теми: кольори підставляються в CSS-текст (CSS-змінних у Safari 9.0 немає) ──
+var THEMES = {
+  green: { body:'#0A0A08', screen:'#141F0C', on:'#B8D870', off:'#1E2E10', dim:'#6A8A3A', border:'#3A5220', label:'#5A7A34', glow:'rgba(168,210,80,0.35)', scan:'rgba(0,0,0,0.22)' },
+  blue:  { body:'#05080F', screen:'#0A1020', on:'#70B8FF', off:'#0E1E32', dim:'#3A6A9A', border:'#1A4070', label:'#30608F', glow:'rgba(80,160,255,0.35)', scan:'rgba(0,0,0,0.22)' },
+  amber: { body:'#0B0704', screen:'#1A1006', on:'#FFB340', off:'#2E1E0A', dim:'#A06A20', border:'#5A3A12', label:'#8A5A1A', glow:'rgba(255,170,50,0.32)', scan:'rgba(0,0,0,0.22)' },
+  mono:  { body:'#050505', screen:'#0F0F0F', on:'#E2E2E2', off:'#1E1E1E', dim:'#7A7A7A', border:'#3A3A3A', label:'#6A6A6A', glow:'rgba(210,210,210,0.2)', scan:'rgba(0,0,0,0.28)' }
+};
+
+function themeCSS(c) {
+  return 'html,body{background:'+c.body+'}' +
+    '.watch{background-color:'+c.screen+';border-color:'+c.border+';background-image:repeating-linear-gradient(0deg,'+c.scan+' 0px,'+c.scan+' 1px,transparent 1px,transparent 3px)}' +
+    '.bd{border-color:'+c.off+'}' +
+    '.on{color:'+c.on+'}.off{color:'+c.off+'}.dim{color:'+c.dim+'}.lbl{color:'+c.label+'}' +
+    '.glow{text-shadow:0 0 12px '+c.glow+'}.glow2{text-shadow:0 0 16px '+c.glow+',0 0 40px '+c.glow+'}' +
+    '.inv{background-color:'+c.on+';color:'+c.screen+'}' +
+    'svg.ic{stroke:'+c.on+'}svg.ic.dim{stroke:'+c.dim+'}' +
+    '.mode-btn{color:'+c.dim+';border-color:'+c.off+'}.mode-btn.act{color:'+c.on+';border-color:'+c.dim+'}' +
+    '#pass-overlay{background-color:'+c.screen+'}#pass-overlay input{border-color:'+c.dim+'}' +
+    '.now-meta b,.ag-day.today{color:'+c.on+'}';
+}
+
+var state = { theme:'green', nightForced:null, wakeUntil:0, alert:null, alertWas:false, allClearUntil:0,
+              serverSkew:0, lastOk:0, lastFail:0, calNames:1 };
+
+function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+function $(id) { return document.getElementById(id); }
+function pad(n) { return n < 10 ? '0' + n : '' + n; }
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function hasClass(el, c) { return (' ' + el.className + ' ').indexOf(' ' + c + ' ') >= 0; }
+function setClass(el, c, on) {
+  if (on && !hasClass(el, c)) el.className = (el.className + ' ' + c).replace(/^\s+/, '');
+  if (!on && hasClass(el, c)) el.className = (' ' + el.className + ' ').replace(' ' + c + ' ', ' ').replace(/^\s+|\s+$/g, '');
+}
+
+function setTheme(t) {
+  if (!THEMES[t]) t = 'green';
+  state.theme = t;
+  $('theme-style').textContent = themeCSS(THEMES[t]);
+  var ids = ['green','blue','amber','mono'];
+  for (var i = 0; i < ids.length; i++) setClass($('btn-' + ids[i]), 'act', ids[i] === t);
+  store('casio-theme', t);
+}
+
+// ── Масштабування: макет у CSS-пікселях iPad 2 (1024×768), на інших екранах — пропорційно ──
+function fit() {
+  var vw = window.innerWidth, vh = window.innerHeight;
+  var portrait = vh > vw;
+  var s = portrait ? Math.min(vw / 768, vh / 960) : Math.min(vw / 1024, vh / 680);
+  var st = $('stage');
+  st.style.width = Math.round(vw / s) + 'px';
+  st.style.height = Math.round(vh / s) + 'px';
+  var tf = s === 1 ? 'none' : 'scale(' + s + ')';
+  st.style.webkitTransform = tf; st.style.transform = tf;
+  setClass(document.body, 'portrait', portrait);
+}
+
+// ── ГОДИННИК ──────────────────────────────────────────────────
+var lastMin = -1;
+function tick() {
+  var now = new Date();
+  $('sec-real').textContent = pad(now.getSeconds());
+  if (now.getMinutes() !== lastMin) {
+    lastMin = now.getMinutes();
+    $('clock-real').innerHTML = pad(now.getHours()) + '<span class="blink">:</span>' + pad(now.getMinutes());
+    $('date-dow').textContent = DOW_L[now.getDay()];
+    $('date-full').textContent = pad(now.getDate()) + ' ' + MON_G[now.getMonth()] + ' ' + now.getFullYear();
+    applyNight(now);
+    renderAgenda(); // перерахувати, скільки подій влазить (шрифти, банер тривоги)
+    if (pad(now.getHours()) + ':' + pad(now.getMinutes()) === RELOAD_AT && !(state.alert && state.alert.active)) {
+      setTimeout(function () { location.reload(); }, 2000);
     }
+  }
+  renderAlertTimer();
+}
+
+// ── НІЧНИЙ РЕЖИМ ──────────────────────────────────────────────
+function isNightHour(h) { return NIGHT_FROM > NIGHT_TO ? (h >= NIGHT_FROM || h < NIGHT_TO) : (h >= NIGHT_FROM && h < NIGHT_TO); }
+function applyNight(now) {
+  now = now || new Date();
+  var night = state.nightForced !== null ? state.nightForced : isNightHour(now.getHours());
+  if (Date.now() < state.wakeUntil) night = false;
+  if (state.alert && state.alert.active) night = false;     // під час тривоги — завжди яскраво
+  setClass(document.body, 'is-night', night);
+  setClass($('btn-night'), 'act', night);
+}
+function toggleNight() {
+  var cur = hasClass(document.body, 'is-night');
+  state.nightForced = !cur;
+  state.wakeUntil = 0;
+  applyNight();
+}
+document.addEventListener('touchend', function (e) {
+  if (e.target && e.target.tagName === 'BUTTON') return;
+  if (hasClass(document.body, 'is-night')) { state.wakeUntil = Date.now() + 60000; applyNight(); setTimeout(applyNight, 61000); }
+}, false);
+
+// ── HTTP ───────────────────────────────────────────────────────
+function get(url, cb) {
+  var xhr = new XMLHttpRequest();
+  xhr.open('GET', url + (url.indexOf('?') < 0 ? '?' : '&') + '_=' + Date.now(), true);
+  xhr.timeout = 20000;
+  xhr.onreadystatechange = function () {
+    if (xhr.readyState !== 4) return;
+    var data = null;
+    try { data = JSON.parse(xhr.responseText); } catch (e) {}
+    if (xhr.status === 200 && data) { state.lastOk = Date.now(); cb(null, data); }
+    else { if (xhr.status !== 401) state.lastFail = Date.now(); cb(xhr.status || 'NET', data); }
+    renderStatus();
   };
+  xhr.send();
+}
 
-  function applyTheme(t) {
-    var c = THEMES[t];
-    // Body
-    document.body.style.backgroundColor = c.bodyBg;
-    // Watch
-    var w = document.getElementById('watch');
-    w.style.backgroundColor = c.screenBg;
-    w.style.borderColor = c.border;
-    w.style.backgroundImage = 'repeating-linear-gradient(0deg,'+c.scanline+' 0px,'+c.scanline+' 1px,transparent 1px,transparent 3px)';
-    // Inner border
-    document.getElementById('watch-inner').style.borderColor = c.segOff;
-    // Header
-    var header = document.getElementById('header');
-    header.style.borderBottomColor = c.segOff;
-    colorEls('h-label', c.label);
-    // Mode buttons
-    var btnIds = ['green','blue','mono'];
-    for (var i=0;i<btnIds.length;i++) {
-      var btn = document.getElementById('btn-'+btnIds[i]);
-      if (btn) {
-        btn.style.color = btnIds[i]===t ? c.segOn : c.segDim;
-        btn.style.borderColor = btnIds[i]===t ? c.segDim : c.segOff;
+function renderStatus() {
+  var d = new Date(state.lastOk);
+  var txt = state.lastFail > state.lastOk && Date.now() - state.lastOk > 120000
+    ? '&#9888; НЕМАЄ ЗВʼЯЗКУ' + (state.lastOk ? ' З ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) : '')
+    : 'ЗВʼЯЗОК OK &#183; ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  $('status').innerHTML = txt;
+}
+
+// ── ІКОНКИ ПОГОДИ (SVG, колір береться з теми) ─────────────────
+var CLOUD_HI = 'M7 14h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 7.1 3.5 3.5 0 0 0 7 14z';
+var ICONS = {
+  sun:    '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon:   '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  partly: '<circle cx="8" cy="8" r="3"/><path d="M8 2v1.3M2 8h1.3M3.8 3.8l.9.9M12.2 3.8l-.9.9"/><path d="M9 20h9a3.5 3.5 0 0 0 .4-6.98A5 5 0 0 0 8.7 13.6 3.2 3.2 0 0 0 9 20z"/>',
+  partlyn:'<path d="M11 6.5A4 4 0 0 1 5.5 2 4.5 4.5 0 1 0 11 6.5z"/><path d="M9 20h9a3.5 3.5 0 0 0 .4-6.98A5 5 0 0 0 8.7 13.6 3.2 3.2 0 0 0 9 20z"/>',
+  cloud:  '<path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 11.1 3.5 3.5 0 0 0 7 18z"/>',
+  fog:    '<path d="M7 11h10a3.5 3.5 0 0 0 .4-6.9A5.5 5.5 0 0 0 6.6 4.8 3.2 3.2 0 0 0 7 11z"/><path d="M3 15h18M5 19h14"/>',
+  rain:   '<path d="' + CLOUD_HI + '"/><path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3"/>',
+  snow:   '<path d="' + CLOUD_HI + '"/><path d="M8 18v.01M12 18v.01M16 18v.01M10 21v.01M14 21v.01" stroke-width="2.6"/>',
+  storm:  '<path d="' + CLOUD_HI + '"/><path d="M13 14l-3 4h4l-3 4"/>'
+};
+function iconName(code, day) {
+  if (code === 0 || code === 1) return day ? 'sun' : 'moon';
+  if (code === 2) return day ? 'partly' : 'partlyn';
+  if (code === 45 || code === 48) return 'fog';
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return 'rain';
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
+  if (code >= 95) return 'storm';
+  return 'cloud';
+}
+function icon(code, day, size, cls) {
+  return '<svg class="ic' + (cls ? ' ' + cls : '') + '" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + ICONS[iconName(code, day)] + '</svg>';
+}
+function segNum(v, cls) { // цифри LCD з «тінню» невиключених сегментів
+  var s = v === null || v === undefined ? '--' : String(v);
+  return '<span class="lcd" style="display:inline-block"><span class="seg ghost off">' + s.replace(/[0-9-]/g, '8') + '</span>' +
+         '<span class="seg real on ' + (cls || '') + '">' + s + '</span></span>';
+}
+
+// ── ПОГОДА ─────────────────────────────────────────────────────
+function loadWeather() {
+  get('api/weather', function (err, d) {
+    if (err) { if (!state.weatherOk) $('now-body').innerHTML = '<div class="msg dim">НЕМАЄ ДАНИХ ПРО ПОГОДУ_</div>'; return; }
+    state.weatherOk = true;
+    var n = d.now;
+    $('now-label').innerHTML = '&#9650; ПОГОДА &#183; ' + esc(d.place) + ' &#183; ' + esc(d.updated);
+    $('now-body').innerHTML =
+      '<div class="now-main row">' + icon(n.code, n.day, 64) +
+        '<span id="now-temp" class="glow">' + segNum(n.t) + '</span><span class="deg dim">&#176;C</span></div>' +
+      '<div class="now-desc on">' + esc(WMO[n.code] || '—') + '</div>' +
+      '<div class="now-meta lbl">' +
+        'ВІДЧУВ. <b>' + n.feel + '&#176;</b> &#183; ВОЛОГ. <b>' + n.hum + '%</b><br>' +
+        'ВІТЕР <b>' + n.wind + ' М/С</b>' + (n.gust && n.gust > n.wind + 3 ? ' (ПОРИВИ ' + n.gust + ')' : '') +
+          (n.pres ? ' &#183; <b>' + n.pres + '</b> ММ' : '') + '<br>' +
+        'СЬОГОДНІ <b>' + d.today.max + '&#176;/' + d.today.min + '&#176;</b> &#183; ОПАДИ <b>' + d.today.pop + '%</b><br>' +
+        'СХІД <b>' + d.today.sunrise + '</b> &#183; ЗАХІД <b>' + d.today.sunset + '</b>' +
+      '</div>';
+
+    var html = '', i;
+    var hours = d.hours.slice(0, 6);
+    for (i = 0; i < hours.length; i++) {
+      var h = hours[i];
+      html += '<div class="fc-cell col bd fc-h' + i + '"><div class="fc-when lbl">' + h.h + ':00</div>' + icon(h.code, h.day, 30) +
+        '<div class="fc-t">' + segNum(h.t) + '</div><div class="fc-pop dim">' + (h.pop ? '&#9730; ' + h.pop + '%' : '&nbsp;') + '</div></div>';
+    }
+    html += '<div class="fc-sep bd"></div>';
+    var days = d.days.slice(0, 4);
+    for (i = 0; i < days.length; i++) {
+      var x = days[i];
+      html += '<div class="fc-cell col bd"><div class="fc-when ' + (i === 0 ? 'on' : 'lbl') + '">' + (i === 0 ? 'ЗАВТРА' : DOW_S[x.dow] + ' ' + x.dm) + '</div>' +
+        icon(x.code, 1, 30) + '<div class="fc-t">' + segNum(x.max) + '<small class="dim"> / ' + x.min + '</small></div>' +
+        '<div class="fc-pop dim">' + (x.pop ? '&#9730; ' + x.pop + '%' : '&nbsp;') + '</div></div>';
+    }
+    $('forecast').innerHTML = html;
+  });
+}
+
+// ── КУРС НБУ ───────────────────────────────────────────────────
+function loadRates() {
+  get('api/rates', function (err, d) {
+    if (err || !d.rates) { if (!state.ratesOk) $('rates').innerHTML = '<div class="msg dim">НЕМАЄ ДАНИХ_</div>'; return; }
+    state.ratesOk = true;
+    $('rates-label').innerHTML = '&#9670; КУРС НБУ &#183; ' + esc(d.date.slice(0, 5));
+    var html = '';
+    for (var i = 0; i < d.rates.length; i++) {
+      var r = d.rates[i], diff = '';
+      if (r.diff !== null) diff = r.diff > 0 ? '&#9650; ' + r.diff.toFixed(2) : r.diff < 0 ? '&#9660; ' + (-r.diff).toFixed(2) : '= 0.00';
+      html += '<div class="rate row"><span class="rate-cc lbl">' + r.cc + '</span><span class="rate-v">' + segNum(r.rate.toFixed(2)) +
+        '</span><span class="rate-d dim">' + diff + '</span></div>';
+    }
+    $('rates').innerHTML = html;
+  });
+}
+
+// ── ПОВІТРЯНА ТРИВОГА ──────────────────────────────────────────
+function shortRegion(r) { return String(r || '').replace(' область', ' обл.').toUpperCase(); }
+function loadAlerts() {
+  get('api/alerts', function (err, d) {
+    var chip = $('alert-chip');
+    if (err || !d || d.error) {
+      chip.className = 'dim'; chip.innerHTML = 'ТРИВОГА: НЕМАЄ ДАНИХ &#183; ' + shortRegion(d && d.region);
+      return;
+    }
+    state.serverSkew = d.now - Date.now();
+    if (state.alertWas && !d.active) state.allClearUntil = Date.now() + ALLCLEAR_MIN * 60000;
+    if (d.active) state.allClearUntil = 0;
+    state.alertWas = d.active;
+    state.alert = d;
+    if (d.active) {
+      chip.className = 'inv pulse'; chip.innerHTML = '&#9888; ТРИВОГА &#183; ' + shortRegion(d.region);
+    } else if (d.partial && d.partial.length) {
+      chip.className = 'on'; chip.innerHTML = '&#9888; ТРИВОГА ПОРУЧ: ' + esc(d.partial.join(', ').toUpperCase());
+    } else {
+      chip.className = 'dim'; chip.innerHTML = '&#9675; ТРИВОГИ НЕМАЄ &#183; ' + shortRegion(d.region);
+    }
+    applyNight();
+    renderAlertTimer();
+  });
+}
+function renderAlertTimer() {
+  var a = state.alert, banner = $('alert-banner');
+  var active = a && a.active, allClear = !active && Date.now() < state.allClearUntil;
+  var vis = !!(active || allClear);
+  setClass(banner, 'hide', !vis);
+  setClass($('forecast'), 'hide', vis);
+  if (vis !== state.bannerVis) { state.bannerVis = vis; renderAgenda(); } // місце під події змінилось
+  setClass(banner, 'pulse', !!active);
+  if (active) {
+    $('ab-title').textContent = 'ПОВІТРЯНА ТРИВОГА';
+    $('ab-sub').textContent = shortRegion(a.region) + (a.sinceText ? ' · З ' + a.sinceText : '');
+    if (a.since) {
+      var sec = Math.max(0, Math.floor((Date.now() + state.serverSkew - a.since) / 1000));
+      var hh = Math.floor(sec / 3600), mm = Math.floor(sec / 60) % 60, ss = sec % 60;
+      $('ab-timer').textContent = (hh ? hh + ':' : '') + pad(mm) + ':' + pad(ss);
+    } else $('ab-timer').textContent = '';
+  } else if (allClear) {
+    $('ab-title').textContent = 'ВІДБІЙ ТРИВОГИ';
+    $('ab-sub').textContent = shortRegion(a && a.region);
+    $('ab-timer').textContent = '';
+  }
+}
+
+// ── КАЛЕНДАР ───────────────────────────────────────────────────
+function loadAgenda() {
+  var secret = store('dash-secret') || '';
+  get('api/calendar' + (secret ? '?secret=' + encodeURIComponent(secret) : ''), function (err, d) {
+    var box = $('agenda');
+    if (err === 401) { setClass($('pass-overlay'), 'hide', false); $('pass-input').focus(); return; }
+    if (err || !d) { if (!state.agendaOk) box.innerHTML = '<div class="msg dim">НЕМАЄ ЗВʼЯЗКУ З КАЛЕНДАРЕМ_</div>'; return; }
+    state.agendaOk = true;
+    state.agendaHTML = '';
+    if (d.configured === false) {
+      box.innerHTML = '<div class="msg dim">КАЛЕНДАР НЕ ПІДКЛЮЧЕНО.<br>ДОДАЙТЕ CAL_ICS_1 У ФАЙЛ .ENV<br>(ДИВ. README)</div>'; return;
+    }
+    if (!d.events.length) { box.innerHTML = '<div class="msg dim">ПОДІЙ НЕМАЄ_</div>'; return; }
+    var names = {}, nNames = 0, i;
+    for (i = 0; i < d.events.length; i++) if (!names[d.events[i].calendar]) { names[d.events[i].calendar] = 1; nNames++; }
+    var html = '', lastDate = '';
+    var t = d.today.split('-'), tmr = new Date(+t[0], +t[1] - 1, +t[2] + 1);
+    var tmrStr = tmr.getFullYear() + '-' + pad(tmr.getMonth() + 1) + '-' + pad(tmr.getDate());
+    for (i = 0; i < d.events.length; i++) {
+      var ev = d.events[i];
+      if (ev.date !== lastDate) {
+        lastDate = ev.date;
+        var label = ev.date === d.today ? 'СЬОГОДНІ' : ev.date === tmrStr ? 'ЗАВТРА' : DOW_L[ev.dow];
+        html += '<div class="ag-day ' + (ev.date === d.today ? 'today' : 'dim') + '">' + label + ' &#183; ' + DOW_S[ev.dow] + ' ' + ev.dateNum + '</div>';
       }
+      var time = ev.allDay ? 'ВЕСЬ ДЕНЬ' : ev.ongoing ? 'ДО ' + (ev.end || '') : ev.start;
+      html += '<div class="ag-ev row"><span class="ag-time ' + (ev.allDay ? 'lbl' : 'dim') + '" style="' + (ev.allDay ? 'font-size:11px;letter-spacing:0.08em' : '') + '">' + time + '</span>' +
+        '<span class="ag-title on up grow">' + esc(ev.title) + '</span>' +
+        (nNames > 1 ? '<span class="ag-cal lbl up">' + esc(ev.calendar) + '</span>' : '') + '</div>';
     }
-    // Time block
-    document.getElementById('time-block').style.borderBottomColor = c.segOff;
-    // Clock ghost/real
-    document.getElementById('clock-ghost').style.color = c.segOff;
-    var cr = document.getElementById('clock-real');
-    cr.style.color = c.segOn;
-    cr.style.textShadow = '0 0 16px '+c.glow+', 0 0 40px '+c.glow;
-    // Date chips
-    colorEls('date-chip', c.segDim);
-    var df = document.getElementById('date-full');
-    if (df) df.style.color = c.segOn;
-    // Panels
-    document.getElementById('panel-left').style.borderRightColor = c.segOff;
-    colorEls('panel-label', c.label);
-    document.getElementById('panel-label-left').style.borderBottomColor = c.segOff;
-    document.getElementById('panel-label-right').style.borderBottomColor = c.segOff;
-    // Weather
-    applyWeatherColors(c);
-    // Agenda
-    applyAgendaColors(c);
-    // Store
-    window._theme = t;
-    window._colors = c;
-    localStorage.setItem('casio-theme', t);
-  }
+    state.agendaHTML = html;
+    renderAgenda();
+  });
+}
+function renderAgenda() {
+  if (!state.agendaHTML) return;
+  var box = $('agenda');
+  box.innerHTML = state.agendaHTML;
+  trimOverflow(box);
+}
+// Прибирає рядки, що не влазять повністю (прокрутки на настінному екрані немає)
+function trimOverflow(box) {
+  var limit = box.getBoundingClientRect().bottom + 0.5;
+  var hidden = 0;
+  while (box.lastChild && box.lastChild.getBoundingClientRect().bottom > limit) { box.removeChild(box.lastChild); hidden++; }
+  while (box.lastChild && hasClass(box.lastChild, 'ag-day')) box.removeChild(box.lastChild);
+}
+function submitPass() {
+  var v = $('pass-input').value;
+  if (!v) return;
+  store('dash-secret', v);
+  setClass($('pass-overlay'), 'hide', true);
+  loadAgenda();
+}
 
-  function colorEls(cls, color) {
-    var els = document.getElementsByClassName(cls);
-    for (var i=0;i<els.length;i++) els[i].style.color = color;
-  }
-
-  function applyWeatherColors(c) {
-    var tg = document.querySelector('.temp-ghost');
-    var tr = document.querySelector('.temp-real');
-    var wd = document.querySelector('.w-desc');
-    var wm = document.querySelector('.w-meta');
-    if (tg) tg.style.color = c.segOff;
-    if (tr) { tr.style.color = c.segOn; tr.style.textShadow = '0 0 12px '+c.glow; }
-    if (wd) wd.style.color = c.segDim;
-    if (wm) { wm.style.color = c.label; colorBolds(wm, c.segOn); }
-    var msg = document.getElementById('w-msg');
-    if (msg) msg.style.color = c.segDim;
-  }
-
-  function applyAgendaColors(c) {
-    var evs = document.getElementsByClassName('ev');
-    for (var i=0;i<evs.length;i++) evs[i].style.borderColor = c.segOff;
-    colorEls('ev-date', c.segDim);
-    var todays = document.getElementsByClassName('ev-date today');
-    for (var i=0;i<todays.length;i++) todays[i].style.color = c.segOn;
-    colorEls('ev-time', c.label);
-    colorEls('ev-title', c.segOn);
-    colorEls('ev-cal', c.label);
-    colorEls('msg', c.segDim);
-  }
-
-  function colorBolds(el, color) {
-    var bs = el.getElementsByTagName('b');
-    for (var i=0;i<bs.length;i++) bs[i].style.color = color;
-  }
-
-  function setTheme(t) { applyTheme(t); }
-
-  // ── RELOJ ─────────────────────────────────────────────────
-  function pad(n){ return n<10?'0'+n:''+n; }
-
-  function updateClock() {
-    var now=new Date();
-    document.getElementById('clock-real').innerHTML =
-      pad(now.getHours())+'<span class="sep-blink">:</span>'+pad(now.getMinutes());
-    document.getElementById('clock-ghost').innerHTML = '88<span>:</span>88';
-    document.getElementById('seconds').textContent = pad(now.getSeconds());
-    document.getElementById('date-day').textContent = DIAS[now.getDay()];
-    document.getElementById('date-full').textContent =
-      pad(now.getDate())+'-'+MESES[now.getMonth()]+'-'+now.getFullYear();
-    // Re-aplicar color de fecha
-    if (window._colors) {
-      document.getElementById('date-day').style.color  = window._colors.segDim;
-      document.getElementById('date-full').style.color = window._colors.segOn;
-      document.getElementById('clock-ghost').style.color = window._colors.segOff;
-      var cr = document.getElementById('clock-real');
-      cr.style.color = window._colors.segOn;
-      cr.style.textShadow = '0 0 16px '+window._colors.glow+', 0 0 40px '+window._colors.glow;
-      document.getElementById('seconds').style.color = window._colors.label;
-    }
-  }
-
-  // ── CLIMA ─────────────────────────────────────────────────
-  function fetchWeather() {
-    var xhr=new XMLHttpRequest();
-    xhr.open('GET','/api/weather?lat='+LAT+'&lon='+LON,true);
-    xhr.onreadystatechange=function(){
-      if(xhr.readyState!==4) return;
-      var el=document.getElementById('weather-section');
-      var c=window._colors||THEMES.green;
-      if(xhr.status===200){
-        try{
-          var d=JSON.parse(xhr.responseText),cw=d.current_weather;
-          var h=new Date().getHours();
-          var temp=Math.round(cw.temperature);
-          var sens=Math.round(d.hourly.apparent_temperature[h]!==undefined?d.hourly.apparent_temperature[h]:temp);
-          var hum=d.hourly.relativehumidity_2m[h]!==undefined?d.hourly.relativehumidity_2m[h]:'--';
-          var wind=Math.round(cw.windspeed);
-          el.innerHTML=
-            '<div class="temp-wrap">'+
-              '<div class="temp-ghost" style="color:'+c.segOff+'">88!</div>'+
-              '<div class="temp-real" style="color:'+c.segOn+';text-shadow:0 0 12px '+c.glow+'">'+temp+'<sup>°C</sup></div>'+
-            '</div>'+
-            '<div class="w-desc" style="color:'+c.segDim+'">'+(WMO[cw.weathercode]||'--')+'</div>'+
-            '<div class="w-meta" style="color:'+c.label+'">FEEL <b style="color:'+c.segOn+'">'+sens+'°</b> &nbsp; HUM <b style="color:'+c.segOn+'">'+hum+'%</b><br>WIND <b style="color:'+c.segOn+'">'+wind+' KM/H</b></div>';
-        }catch(e){el.innerHTML='<div class="msg" style="color:'+c.segDim+'">NO DATA_</div>';}
-      }else{el.innerHTML='<div class="msg" style="color:'+c.segDim+'">NO DATA_</div>';}
-    };
-    xhr.send();
-  }
-
-  // ── AGENDA ────────────────────────────────────────────────
-  var todayISO='';
-  function fetchAgenda(){
-    var xhr=new XMLHttpRequest();
-    var dashSecret = localStorage.getItem('dash-secret') || '';
-    xhr.open('GET','/api/calendar' + (dashSecret ? '?secret='+encodeURIComponent(dashSecret) : ''), true);
-    xhr.onreadystatechange=function(){
-      if(xhr.readyState!==4) return;
-      var list=document.getElementById('agenda-list');
-      var c=window._colors||THEMES.green;
-      if(xhr.status===200){
-        try{
-          var data=JSON.parse(xhr.responseText);
-          todayISO=data.today||'';
-          if(!data.events||data.events.length===0){
-            list.innerHTML='<div class="msg" style="color:'+c.segDim+'">NO EVENTS_</div>';return;
-          }
-          var html='';
-          for(var i=0;i<data.events.length;i++){
-            var ev=data.events[i];
-            var isToday=ev.date===todayISO;
-            var dateLabel=isToday?'HOY':ev.dayLabel+' '+ev.dateNum;
-            var timeStr=ev.allDay?'ALL DAY':(ev.start+(ev.end?' > '+ev.end:''));
-            var dateColor=isToday?c.segOn:c.segDim;
-            html+='<div class="ev" style="border-color:'+c.segOff+'">'+
-              '<div class="ev-meta">'+
-                '<span class="ev-date" style="color:'+dateColor+'">'+esc(dateLabel)+'</span>'+
-                '<span class="ev-time" style="color:'+c.label+'">'+timeStr+'</span>'+
-                '<span class="ev-cal"  style="color:'+c.label+'">'+esc(ev.calendar.toUpperCase())+'</span>'+
-              '</div>'+
-              '<div class="ev-title" style="color:'+c.segOn+'">'+esc(ev.title.toUpperCase())+'</div>'+
-            '</div>';
-          }
-          list.innerHTML=html;
-        }catch(e){list.innerHTML='<div class="msg" style="color:'+c.segDim+'">ERR_</div>';}
-      } else if(xhr.status===401) {
-        showPassOverlay();
-      } else {list.innerHTML='<div class="msg" style="color:'+c.segDim+'">NO CONN_</div>';}
-    };
-    xhr.send();
-  }
-
-  function showPassOverlay() {
-    var overlay = document.getElementById('pass-overlay');
-    var c = window._colors || THEMES.green;
-    overlay.style.background = c.bg;
-    overlay.style.display = '-webkit-flex';
-    overlay.style.display = 'flex';
-    document.getElementById('pass-label').style.color = c.segOn;
-    document.getElementById('pass-input').style.color = c.segOn;
-    document.getElementById('pass-input').style.borderColor = c.segDim;
-    document.getElementById('pass-btn').style.color = c.segOn;
-    document.getElementById('pass-btn').style.borderColor = c.segDim;
-    document.getElementById('pass-err').style.color = c.segDim;
-    document.getElementById('pass-err').innerHTML = '';
-    document.getElementById('pass-input').value = '';
-    document.getElementById('pass-input').focus();
-  }
-
-  function submitPass() {
-    var val = document.getElementById('pass-input').value;
-    if (!val) return;
-    localStorage.setItem('dash-secret', val);
-    document.getElementById('pass-overlay').style.display = 'none';
-    document.getElementById('agenda-list').innerHTML = '<div class="msg">LOADING_</div>';
-    fetchAgenda();
-  }
-
-  function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
-
-  // ── INIT ──────────────────────────────────────────────────
-  var savedTheme = localStorage.getItem('casio-theme')||'green';
-  applyTheme(savedTheme);
-
-  updateClock();
-  setInterval(updateClock,1000);
-  fetchWeather();
-  setInterval(fetchWeather,10*60*1000);
-  fetchAgenda();
-  setInterval(fetchAgenda,15*60*1000);
-  document.addEventListener('touchstart',function(){},false);
+// ── СТАРТ ──────────────────────────────────────────────────────
+setTheme(store('casio-theme') || 'green');
+fit();
+window.addEventListener('resize', function () { fit(); renderAgenda(); }, false);
+setTimeout(renderAgenda, 3000); // після завантаження шрифтів
+window.addEventListener('orientationchange', function () { setTimeout(function () { fit(); renderAgenda(); }, 300); }, false);
+tick();
+setInterval(tick, 1000);
+loadAlerts();   setInterval(loadAlerts, 30 * 1000);
+loadWeather();  setInterval(loadWeather, 10 * 60 * 1000);
+loadAgenda();   setInterval(loadAgenda, 10 * 60 * 1000);
+loadRates();    setInterval(loadRates, 60 * 60 * 1000);
+document.addEventListener('touchstart', function () {}, false);
 </script>
 </body>
 </html>
