@@ -1,128 +1,168 @@
-# 📟 Casio Dashboard
+# 📟 Casio Dashboard — домашній екран на iPad 2
 
-A retro LCD-style personal dashboard designed for old iPads (iPad 2, iOS 9+) — or any browser. Displays the time, weather, and your Google Calendar events for the next 7 days, with a Casio F-91W aesthetic.
+Ретро-дашборд у стилі LCD-годинника Casio, перероблений під старий **iPad 2 (iOS 9.3.5)** як домашній інформаційний екран
+на стіні чи підставці. Інтерфейс українською, за замовчуванням налаштований на Миргород (Полтавська область).
 
-![Casio Dashboard](https://raw.githubusercontent.com/emipanelliok/casio-dashboard/main/preview.png)
+![Звичайний режим](docs/preview.png)
+
+| Повітряна тривога | Портретна орієнтація |
+|---|---|
+| ![Тривога](docs/preview-alert.png) | ![Портрет](docs/preview-portrait.png) |
+
+## Що на екрані
+
+| Блок | Що показує | Джерело | Оновлення |
+|---|---|---|---|
+| Годинник | ГГ:ХХ + секунди, день тижня, дата | годинник iPad | щосекунди |
+| Повітряна тривога | статус по області в заголовку; під час тривоги — банер з таймером, після — «ВІДБІЙ» на 10 хв | ubilling.net.ua або alerts.in.ua | 30 с |
+| Погода зараз | температура, стан, відчувається, вологість, вітер і пориви, тиск (мм), макс./мін., опади, схід/захід | Open-Meteo (без ключа) | 10 хв |
+| Прогноз | 6 точок через кожні 2 год + 4 дні | Open-Meteo | 10 хв |
+| Події | 7 днів, згруповані по днях (сьогодні / завтра / …) | Google Calendar, iCloud, Outlook (ICS) | 10 хв |
+| Курс НБУ | USD, EUR, PLN і зміна за день ▲▼ | bank.gov.ua | 1 год |
+
+Додатково:
+- **4 теми** (зелена, синя, бурштинова, ч/б) — кнопки вгорі праворуч, вибір запам'ятовується.
+- **Нічний режим** 23:00–07:00 — екран затемнюється, дотик повертає яскравість на 1 хвилину. Під час тривоги екран завжди яскравий.
+- **Автоперезавантаження** щодня о 04:05: Safari на iPad 2 за кілька днів роботи накопичує пам'ять.
+- Якщо зник інтернет, на екрані лишаються останні дані, а внизу праворуч з'являється «НЕМАЄ ЗВʼЯЗКУ».
+
+## Що змінено для iPad 2
+
+- Лише ES5 і CSS, який підтримує Safari 9: без CSS-змінних, `gap`, `inset`, стрілкових функцій.
+- **Шрифти лежать локально** (`fonts/`, WOFF): Safari 9 не вміє WOFF2, а Share Tech Mono з оригіналу не має кирилиці.
+  Для цифр використано DSEG7 Classic Bold, для тексту — IBM Plex Mono з кирилицею.
+- Макет зроблено точно під 1024×768 CSS-пікселів (iPad 2 у ландшафті), підтримується й портретна орієнтація.
+  На інших екранах сторінка масштабується пропорційно.
+- Розбирає дані сервер, а iPad отримує короткий готовий JSON: процесору A5 так легше, і не треба
+  розбирати дати в Safari 9, який робить це з помилками.
+- Годинник перемальовується раз на хвилину. Щосекунди змінюються лише секунди.
+- Календар коректно працює з часовими поясами (TZID, літній/зимовий час) і повторюваними подіями (RRULE, EXDATE,
+  перенесені екземпляри). В оригіналі був жорстко прописаний пояс Буенос-Айреса, а повтори не враховувались.
 
 ---
 
-## Features
+## Варіант 1 (рекомендовано): локальний сервер удома
 
-- 🕐 **Real-time clock** with DSEG7 LCD font (authentic 7-segment display)
-- 🌤️ **Live weather** via [Open-Meteo](https://open-meteo.com/) — no API key needed
-- 📅 **Calendar** — next 7 days across multiple Google Calendars
-- 🎨 **3 themes** — Green (classic), Blue (backlight), B&W (monochrome)
-- 📱 **Works on iPad 2 / iOS 9** — no CSS variables, no modern JS
-- ⚡ **Deploy to Vercel in 1 minute** — static HTML + 2 serverless functions
+Потрібен будь-який комп'ютер у домашній мережі, що працює постійно: Raspberry Pi, міні-ПК, NAS із Node.js,
+сервер Home Assistant. Підійде й звичайний ноутбук.
+Сервер віддає сторінку **по HTTP**, тому старий iOS 9 не впирається в сучасні TLS-сертифікати.
+
+```bash
+git clone <цей репозиторій> casio-dashboard && cd casio-dashboard
+cp .env.example .env        # відредагуйте: місто, область, календарі
+node server.js              # потрібен Node.js 18+, залежностей немає
+```
+
+Сервер виведе адресу на кшталт `http://192.168.1.50:8080`. Її і відкривайте на iPad.
+
+Автозапуск на Linux / Raspberry Pi (systemd):
+
+```ini
+# /etc/systemd/system/casio-dashboard.service
+[Unit]
+Description=Casio dashboard
+After=network-online.target
+
+[Service]
+WorkingDirectory=/home/pi/casio-dashboard
+ExecStart=/usr/bin/node server.js
+Restart=always
+User=pi
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl enable --now casio-dashboard
+```
+
+> Порада: закріпіть за сервером постійну IP-адресу в налаштуваннях роутера (DHCP reservation).
+
+## Варіант 2: Vercel
+
+Як і в оригіналі: імпортуйте репозиторій у Vercel і задайте змінні з `.env.example` в Environment Variables.
+Обов'язково встановіть `DASH_SECRET`, бо адреса буде публічною.
+Якщо iPad 2 не відкриває сторінку з помилкою сертифіката, скористайтеся варіантом 1.
 
 ---
 
-## Deploy in 1 minute
+## Налаштування
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/emipanelli/casio-dashboard)
+Усе задається у `.env` (див. коментарі в `.env.example`):
 
-1. Click the button above
-2. Set your environment variables (see below)
-3. Done — your dashboard is live 🎉
+| Змінна | За замовчуванням | Опис |
+|---|---|---|
+| `WEATHER_PLACE`, `WEATHER_LAT`, `WEATHER_LON` | МИРГОРОД, 49.968, 33.6089 | Місто для погоди |
+| `ALERT_REGION` | Полтавська область | Область для тривог (як в офіційному списку, напр. `м. Київ`) |
+| `ALERTS_IN_UA_TOKEN` | — | Токен [alerts.in.ua](https://alerts.in.ua/api-request): точніші дані, видно тривоги по районах |
+| `ALERT_DISTRICT` | — | Із токеном: ваш район/громада теж вмикає банер |
+| `RATES` | USD,EUR,PLN | Валюти НБУ |
+| `CAL_NAME_N`, `CAL_ICS_N` | — | До 6 ICS-календарів |
+| `CAL_APPS_SCRIPT_URL` | — | Календар через Google Apps Script |
+| `DASH_SECRET` | — | Пароль на календар |
+| `DASH_TZ` | Europe/Kyiv | Часовий пояс |
 
----
+Параметри самого екрана (години нічного режиму, час перезавантаження) задаються на початку `<script>` в `index.html`.
 
-## Configuration
+### Календар через Google Apps Script (для акаунтів Google Workspace)
 
-### Location (weather)
-Edit `index.html` and update the coordinates at the top of the `<script>`:
-```js
-var LAT = -34.6037;  // your latitude
-var LON = -58.3816;  // your longitude
-```
+Якщо через ICS замість назв подій видно «Busy»:
 
-### Calendar — Option A: ICS URL (simplest)
-Works with Google Calendar, iCloud, Outlook, or any `.ics` feed.
-
-1. In Google Calendar → Settings → [your calendar] → **Integrate calendar**
-2. Copy the **"Secret address in iCal format"** URL
-3. Set in Vercel environment variables:
-
-```
-CAL_NAME_1=Work
-CAL_ICS_1=https://calendar.google.com/calendar/ical/you@gmail.com/private-TOKEN/basic.ics
-
-CAL_NAME_2=Personal
-CAL_ICS_2=https://...
-```
-
-### Calendar — Option B: Google Apps Script (for Workspace accounts)
-If your events show as "BUSY" with the ICS method, use this instead:
-
-1. Go to [script.google.com](https://script.google.com) → New project
-2. Paste this code:
+1. [script.google.com](https://script.google.com) → «Новий проєкт», вставте код:
 
 ```javascript
 function doGet() {
-  var cal    = CalendarApp.getDefaultCalendar();
-  var today  = new Date();
-  var limit  = new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000);
-  var events = cal.getEvents(today, limit);
-
-  var result = events.map(function(e) {
-    var start  = e.getStartTime();
-    var end    = e.getEndTime();
-    var allDay = e.isAllDayEvent();
+  var tz = 'Europe/Kyiv';
+  var cal = CalendarApp.getDefaultCalendar();
+  var now = new Date();
+  var events = cal.getEvents(now, new Date(now.getTime() + 8 * 864e5));
+  var result = events.map(function (e) {
+    var s = e.getStartTime(), en = e.getEndTime(), all = e.isAllDayEvent();
     return {
-      title:    e.getTitle(),
-      date:     Utilities.formatDate(start, 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd'),
-      dayLabel: ['DOM','LUN','MAR','MIÉ','JUE','VIE','SÁB'][start.getDay()],
-      dateNum:  Utilities.formatDate(start, 'America/Argentina/Buenos_Aires', 'dd/MM'),
-      start:    allDay ? null : Utilities.formatDate(start, 'America/Argentina/Buenos_Aires', 'HH:mm'),
-      end:      allDay ? null : Utilities.formatDate(end,   'America/Argentina/Buenos_Aires', 'HH:mm'),
-      allDay:   allDay,
-      calendar: 'Personal'
+      title: e.getTitle(),
+      date: Utilities.formatDate(s, tz, 'yyyy-MM-dd'),
+      start: all ? null : Utilities.formatDate(s, tz, 'HH:mm'),
+      end: all ? null : Utilities.formatDate(en, tz, 'HH:mm'),
+      allDay: all,
+      calendar: 'ОСОБИСТЕ'
     };
   });
-
-  return ContentService
-    .createTextOutput(JSON.stringify({ events: result }))
+  return ContentService.createTextOutput(JSON.stringify({ events: result }))
     .setMimeType(ContentService.MimeType.JSON);
 }
 ```
 
-3. Deploy → Web app → Execute as **Me** → Anyone can access
-4. Copy the URL and set:
+2. «Розгорнути» → «Вебзастосунок» → виконувати від мого імені, доступ «Усі».
+3. Скопіюйте URL у `CAL_APPS_SCRIPT_URL`.
+
+---
+
+## Підготовка iPad 2
+
+1. **Налаштування → Загальні → Дата і час**: увімкніть «Автоматично», пояс «Київ».
+2. **Налаштування → Дисплей і яскравість**: вимкніть автояскравість. **Автоблокування → Ніколи**.
+3. Safari → відкрийте адресу дашборда → «Поділитися» → **«На початковий екран»**.
+   Запускайте з іконки: так сторінка відкривається на весь екран без панелей Safari.
+4. **Налаштування → Загальні → Універсальний доступ → Гід-доступ** → увімкнути, задати код.
+   Відкрийте дашборд, тричі натисніть «Додому» → «Почати». Тепер iPad не вийде з дашборда.
+5. Тримайте iPad на зарядці. Якщо акумулятор здувся або дуже старий, краще його замінити, бо цілодобове живлення
+   прискорює деградацію.
+
+## Структура
+
 ```
-CAL_APPS_SCRIPT_URL=https://script.google.com/macros/s/YOUR_ID/exec
+index.html        — екран (ES5, один файл)
+server.js         — локальний сервер без залежностей
+api/weather.js    — погода (Open-Meteo)
+api/alerts.js     — повітряна тривога
+api/rates.js      — курс НБУ
+api/calendar.js   — ICS / Apps Script, повтори, часові пояси
+lib/              — налаштування й робота з часовими поясами
+fonts/            — DSEG7 та IBM Plex Mono (ліцензія SIL OFL 1.1)
 ```
 
-> ⚠️ **Change the timezone** in the script to match yours (`America/Argentina/Buenos_Aires` → your timezone)
+## Ліцензія
 
----
-
-## iPad setup (kiosk mode)
-
-To keep the iPad always on and locked to the dashboard:
-
-1. Open Safari → navigate to your Vercel URL
-2. Tap Share → **Add to Home Screen**
-3. Open from the Home Screen icon (full screen mode)
-4. **Settings → General → Accessibility → Guided Access** → Enable, set a PIN
-5. Triple-click Home → **Start** — iPad is now locked to the dashboard
-
-Keep it plugged in so it never dies 🔋
-
----
-
-## Tech stack
-
-- **Frontend**: Vanilla HTML/CSS/JS (compatible with iOS 9 / Safari 9)
-- **Backend**: 2 Vercel serverless functions (Node.js)
-  - `/api/weather` — proxies Open-Meteo (bypasses iOS 9 TLS issues)
-  - `/api/calendar` — fetches ICS / Apps Script and parses events
-- **Fonts**: [DSEG7](https://github.com/keshikan/DSEG) (LCD display font) + Share Tech Mono
-- **Weather**: [Open-Meteo](https://open-meteo.com/) (free, no API key)
-
----
-
-## License
-
-MIT — do whatever you want with it.
-
-Made with ❤️ and a recycled iPad 2.
+MIT. Шрифти: [DSEG](https://github.com/keshikan/DSEG) та [IBM Plex Mono](https://github.com/IBM/plex), обидва під SIL Open Font License 1.1.
+Оригінал: [emipanelliok/casio-dashboard](https://github.com/emipanelliok/casio-dashboard).
