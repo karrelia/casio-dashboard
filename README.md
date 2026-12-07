@@ -98,7 +98,7 @@ sudo systemctl enable --now casio-dashboard
 | `ALERT_DISTRICT` | — | Із токеном: ваш район/громада теж вмикає банер |
 | `CAL_NAME_N`, `CAL_ICS_N` | — | До 6 ICS-календарів |
 | `CAL_APPS_SCRIPT_URL` | — | Календар через Google Apps Script |
-| `DASH_SECRET` | — | Пароль на календар |
+| `DASH_SECRET` | — | Пароль дашборда: iPad попросить його один раз (захищає календар і блок «Енергія») |
 | `DASH_TZ` | Europe/Kyiv | Часовий пояс |
 | `SMARTESS_USER`, `SMARTESS_PASSWORD` | — | Акаунт SmartESS: блок «Енергія» замість календаря |
 | `BATTERY_WH`, `BATTERY_RESERVE` | —, 10 | Ємність АКБ у Вт·год і резерв у %: для «ЗАПАС ≈ X ГОД» |
