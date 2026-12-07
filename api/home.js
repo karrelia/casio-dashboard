@@ -76,8 +76,9 @@ module.exports = async function handler(req, res) {
     if (wh > 0 && e.soc !== null && e.load > 20 && (e.gridOn === false || e.battA < 0)) {
       e.runtimeH = r1(Math.max(0, e.soc - reserve) / 100 * wh / e.load);
     }
+    if (debug) raw.smartess = { picked: e._src, device: r.device, items: r.items };
+    delete e._src;
     out.energy = e;
-    if (debug) raw.smartess = { device: r.device, items: r.items };
   }).catch(function (err) { out.errors.push(err.message); }));
 
   if (hasTuya) devices.forEach(function (d) {
