@@ -102,8 +102,42 @@ sudo systemctl enable --now casio-dashboard
 | `CAL_APPS_SCRIPT_URL` | — | Календар через Google Apps Script |
 | `DASH_SECRET` | — | Пароль на календар |
 | `DASH_TZ` | Europe/Kyiv | Часовий пояс |
+| `SMARTESS_USER`, `SMARTESS_PASSWORD` | — | Акаунт SmartESS: блок «Енергія» замість календаря |
+| `BATTERY_WH`, `BATTERY_RESERVE` | —, 10 | Ємність АКБ у Вт·год і резерв у %: для «ЗАПАС ≈ X ГОД» |
+| `TUYA_CLIENT_ID`, `TUYA_CLIENT_SECRET`, `TUYA_DEVICES` | — | Пристрої Smart Life (див. нижче) |
 
 Параметри самого екрана (години нічного режиму, час перезавантаження) задаються на початку `<script>` в `index.html`.
+
+### Енергія та дім: інвертор SmartESS і Smart Life
+
+Якщо задано змінні `SMARTESS_*` або `TUYA_*`, замість календаря з'являється блок **«ЕНЕРГІЯ · ДІМ»**:
+
+- **Мережа:** є чи немає світла і скільки триває відключення. Під час відключення в заголовку горить «✕ БЕЗ СВІТЛА 2:14».
+- **АКБ:** заряд у відсотках, шкала й напруга.
+- **Навантаження**, **запас** (скільки годин протримається акумулятор, якщо задано `BATTERY_WH`) і **сонячні панелі**.
+- Праворуч — пристрої Smart Life: термостат, лічильник, монітор АКБ тощо.
+
+Ці дані показують, чи є хтось удома й чи є світло, тому `/api/home` **завжди потребує пароль `DASH_SECRET`**.
+
+**Інвертор (SmartESS).** Достатньо вписати `SMARTESS_USER` і `SMARTESS_PASSWORD`, логін і пароль від застосунку SmartESS.
+Пароль не передається у відкритому вигляді: запит підписується його SHA-1, як і в самому застосунку.
+Дані в хмарі оновлюються раз на 1–5 хвилин.
+
+**Smart Life (Tuya Cloud):**
+1. Зареєструйтеся на [iot.tuya.com](https://iot.tuya.com), тип акаунта — для себе (Individual).
+2. **Cloud → Development → Create Cloud Project**: Industry «Smart Home», Development Method «Smart Home»,
+   Data Center **Central Europe**. На кроці з API-сервісами залиште запропоновані (IoT Core, Authorization) → **Authorize**.
+3. Відкрийте проєкт → **Overview**: скопіюйте **Access ID** у `TUYA_CLIENT_ID` і **Access Secret** у `TUYA_CLIENT_SECRET`.
+4. Вкладка **Devices → Link App Account → Add App Account**: з'явиться QR-код. Відскануйте його в Smart Life
+   (Я / Профіль → значок сканування вгорі) і підтвердьте. Ваші пристрої з'являться в списку з колонкою **Device ID**.
+5. Впишіть потрібні пристрої в `TUYA_DEVICES`, наприклад
+   `TUYA_DEVICES=bf12...a1=СПАЛЬНЯ,bf34...b2=ЛІЧИЛЬНИК,bf56...c3=АКБ`.
+
+> Безкоштовний доступ Tuya (IoT Core trial) потрібно періодично продовжувати: **Cloud → Cloud Services → IoT Core → Extend**.
+> Якщо пристрої раптом стали «НЕМАЄ ДАНИХ», найчастіше причина саме в цьому.
+
+**Перевірка.** Відкрийте `/api/home?secret=ВАШ_ПАРОЛЬ&debug=1`: там видно всі сирі показники інвертора й пристроїв
+і помилки, якщо щось не підключилось.
 
 ### Календар через Google Apps Script (для акаунтів Google Workspace)
 
@@ -158,6 +192,7 @@ api/weather.js    — погода (Open-Meteo)
 api/alerts.js     — повітряна тривога
 api/rates.js      — курс НБУ
 api/calendar.js   — ICS / Apps Script, повтори, часові пояси
+api/home.js       — енергія (SmartESS) та пристрої Smart Life (Tuya)
 lib/              — налаштування й робота з часовими поясами
 fonts/            — DSEG7 та IBM Plex Mono (ліцензія SIL OFL 1.1)
 ```

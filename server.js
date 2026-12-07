@@ -25,6 +25,7 @@ var PORT = +(process.env.PORT || 8080);
 var API = {
   weather: require('./api/weather'),
   calendar: require('./api/calendar'),
+  home: require('./api/home'),
   alerts: require('./api/alerts'),
   rates: require('./api/rates')
 };

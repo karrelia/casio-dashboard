@@ -106,6 +106,22 @@
     .ag-cal { font-size:11px; letter-spacing:0.1em; margin-left:10px; -webkit-flex-shrink:0; flex-shrink:0; }
     .msg { font-size:14px; letter-spacing:0.12em; line-height:1.6; }
 
+    /* ── ЕНЕРГІЯ · ДІМ ── */
+    .en-wrap { -webkit-align-items:stretch; align-items:stretch; height:100%; }
+    .en-col { padding-right:16px; }
+    .home-col { border-left-width:1px; padding-left:18px; width:44%; }
+    .en-row { -webkit-align-items:center; align-items:center; margin-bottom:7px; white-space:nowrap; }
+    .en-k { width:86px; -webkit-flex-shrink:0; flex-shrink:0; font-size:12px; letter-spacing:0.16em; }
+    .en-v { font-size:18px; letter-spacing:0.03em; }
+    .en-v small { font-size:13px; }
+    .en-soc { font-size:30px; margin-right:6px; }
+    .en-chip { padding:2px 8px; font-weight:600; letter-spacing:0.1em; }
+    .cells { margin-left:12px; }
+    .cell { display:inline-block; width:8px; height:18px; margin-right:2px; border-width:1px; border-style:solid; vertical-align:middle; }
+    .hm-row { margin-bottom:8px; }
+    .hm-name { font-size:11px; letter-spacing:0.18em; }
+    .hm-val { font-size:17px; letter-spacing:0.03em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
     .side { width:300px; border-left-width:1px; padding:10px 20px 8px; }
     .rate { margin-bottom:10px; -webkit-align-items:baseline; align-items:baseline; }
     .rate-cc { width:52px; font-size:15px; letter-spacing:0.12em; }
@@ -139,7 +155,7 @@
   <div class="watch-inner bd"></div>
 
   <div class="header row bd">
-    <div class="brand lbl">&#9679; CASIO &nbsp;&#183;&nbsp; ДІМ</div>
+    <div class="brand lbl" id="brand">&#9679; CASIO &nbsp;&#183;&nbsp; ДІМ</div>
     <div class="grow row" style="-webkit-justify-content:center;justify-content:center;"><div id="alert-chip" class="dim">ТРИВОГА: ПЕРЕВІРКА_</div></div>
     <div class="row">
       <button class="mode-btn" id="btn-green" onclick="setTheme('green')">ЗЕЛ</button>
@@ -184,7 +200,7 @@
 
   <div class="bottom row">
     <div class="agenda grow col">
-      <div class="p-label lbl bd">&#9632; ПОДІЇ &#8212; НАЙБЛИЖЧІ 7 ДНІВ</div>
+      <div class="p-label lbl bd" id="panel-label">&#9632; ПОДІЇ &#8212; НАЙБЛИЖЧІ 7 ДНІВ</div>
       <div class="ag-list grow" id="agenda"><div class="msg dim">ЗАВАНТАЖЕННЯ_</div></div>
     </div>
     <div class="side col bd">
@@ -244,7 +260,8 @@ function themeCSS(c) {
     'svg.ic{stroke:'+c.on+'}svg.ic.dim{stroke:'+c.dim+'}' +
     '.mode-btn{color:'+c.dim+';border-color:'+c.off+'}.mode-btn.act{color:'+c.on+';border-color:'+c.dim+'}' +
     '#pass-overlay{background-color:'+c.screen+'}#pass-overlay input{border-color:'+c.dim+'}' +
-    '.now-meta b,.ag-day.today{color:'+c.on+'}';
+    '.now-meta b,.ag-day.today{color:'+c.on+'}' +
+    '.cell{border-color:'+c.dim+'}.cell.fill{background-color:'+c.on+'}';
 }
 
 var state = { theme:'green', nightForced:null, wakeUntil:0, alert:null, alertWas:false, allClearUntil:0,
@@ -294,6 +311,7 @@ function tick() {
     $('date-full').textContent = pad(now.getDate()) + ' ' + MON_G[now.getMonth()] + ' ' + now.getFullYear();
     applyNight(now);
     renderAgenda(); // перерахувати, скільки подій влазить (шрифти, банер тривоги)
+    if (state.homeMode) renderHome(); // таймер відключення
     if (pad(now.getHours()) + ':' + pad(now.getMinutes()) === RELOAD_AT && !(state.alert && state.alert.active)) {
       setTimeout(function () { location.reload(); }, 2000);
     }
@@ -487,13 +505,7 @@ function loadAgenda() {
   var secret = state.secret || store('dash-secret') || '';
   get('api/calendar' + (secret ? '?secret=' + encodeURIComponent(secret) : ''), function (err, d) {
     var box = $('agenda');
-    if (err === 401) {
-      $('pass-err').textContent = secret ? 'НЕВІРНИЙ ПАРОЛЬ, СПРОБУЙТЕ ЩЕ' : '';
-      $('pass-input').value = '';
-      setClass($('pass-overlay'), 'hide', false);
-      $('pass-input').focus();
-      return;
-    }
+    if (err === 401) { askPass(secret); return; }
     setClass($('pass-overlay'), 'hide', true);
     if (err || !d) { if (!state.agendaOk) box.innerHTML = '<div class="msg dim">НЕМАЄ ЗВʼЯЗКУ З КАЛЕНДАРЕМ_</div>'; return; }
     state.agendaOk = true;
@@ -542,12 +554,104 @@ function submitPass() {
   state.secret = v;
   store('dash-secret', v);
   $('pass-err').textContent = 'ПЕРЕВІРКА_';
-  loadAgenda();
+  loadPanel();
+}
+function askPass(secret) {
+  $('pass-err').textContent = secret ? 'НЕВІРНИЙ ПАРОЛЬ, СПРОБУЙТЕ ЩЕ' : '';
+  $('pass-input').value = '';
+  setClass($('pass-overlay'), 'hide', false);
+  $('pass-input').focus();
 }
 function skipPass() {
   state.calSkipped = true;
   setClass($('pass-overlay'), 'hide', true);
-  $('agenda').innerHTML = '<div class="msg dim">КАЛЕНДАР ВИМКНЕНО.<br>ОНОВІТЬ СТОРІНКУ, ЩОБ ВВЕСТИ ПАРОЛЬ</div>';
+  state.agendaHTML = '';
+  $('agenda').innerHTML = '<div class="msg dim">ДАНІ ПРИХОВАНО.<br>ОНОВІТЬ СТОРІНКУ, ЩОБ ВВЕСТИ ПАРОЛЬ</div>';
+}
+
+// ── ЕНЕРГІЯ · ДІМ (інвертор SmartESS + Smart Life) ─────────────
+// Якщо на сервері налаштовано інвертор або Tuya — цей блок замінює календар.
+var lastAgendaLoad = 0;
+function loadPanel() {
+  if (state.calSkipped) return;
+  if (state.homeMode === false) { // календар оновлюємо раз на 10 хв
+    if (Date.now() - lastAgendaLoad > 9.5 * 60000) { lastAgendaLoad = Date.now(); loadAgenda(); }
+    return;
+  }
+  var secret = state.secret || store('dash-secret') || '';
+  get('api/home' + (secret ? '?secret=' + encodeURIComponent(secret) : ''), function (err, d) {
+    if (err === 401) { askPass(secret); return; }
+    setClass($('pass-overlay'), 'hide', true);
+    if (err === 404 || (d && d.configured === false)) { // блок не налаштовано — показуємо календар
+      state.homeMode = false; lastAgendaLoad = Date.now(); loadAgenda(); return;
+    }
+    if (err || !d) { if (!state.homeMode) $('agenda').innerHTML = '<div class="msg dim">НЕМАЄ ДАНИХ ПРО ДІМ_</div>'; return; }
+    state.homeMode = true;
+    state.home = d;
+    $('panel-label').innerHTML = '&#9632; ЕНЕРГІЯ &#183; ДІМ';
+    renderHome();
+  });
+}
+
+function hm(sec) { var h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60; return h + ':' + pad(m); }
+
+function gridOffSince(on) { // час початку відключення переживає перезавантаження сторінки
+  if (on !== false) { state.offSince = 0; store('grid-off-since', ''); return 0; }
+  if (!state.offSince) state.offSince = +(store('grid-off-since') || 0) || Date.now();
+  store('grid-off-since', String(state.offSince));
+  return state.offSince;
+}
+
+function renderHome() {
+  var d = state.home;
+  if (!d) return;
+  var e = d.energy, html = '<div class="en-wrap row">', i;
+  html += '<div class="en-col grow col">';
+  if (e) {
+    var since = gridOffSince(e.gridOn);
+    var grid = e.gridOn === true ? '<span class="on">&#10003; Є</span>' + (e.gridV ? ' <small class="dim">' + Math.round(e.gridV) + ' В</small>' : '')
+      : e.gridOn === false ? '<span class="en-chip inv">&#10005; НЕМАЄ</span> <span class="on">' + hm((Date.now() - since) / 1000) + '</span>'
+      : '<span class="dim">—</span>';
+    html += '<div class="en-row row"><span class="en-k lbl">МЕРЕЖА</span><span class="en-v">' + grid + '</span></div>';
+    if (e.soc !== null && e.soc !== undefined) {
+      var cells = '', n = Math.round(e.soc / 10);
+      for (i = 0; i < 10; i++) cells += '<span class="cell' + (i < n ? ' fill' : '') + '"></span>';
+      html += '<div class="en-row row"><span class="en-k lbl">АКБ</span><span class="en-soc">' + segNum(Math.round(e.soc)) + '</span>' +
+        '<span class="en-v dim">%' + (e.socEstimated ? '*' : '') + '</span><span class="cells">' + cells + '</span>' +
+        (e.battV ? '<span class="en-v dim" style="margin-left:10px"><small>' + e.battV.toFixed(1) + ' В</small></span>' : '') + '</div>';
+    }
+    if (e.load !== null && e.load !== undefined) {
+      html += '<div class="en-row row"><span class="en-k lbl">НАВАНТ.</span><span class="en-v on">' + e.load + ' Вт</span>' +
+        (e.loadPct !== null && e.loadPct !== undefined ? '<span class="en-v dim">&nbsp;<small>(' + Math.round(e.loadPct) + '%)</small></span>' : '') + '</div>';
+      if (e.runtimeH !== undefined) {
+        var rh = Math.floor(e.runtimeH), rm = Math.round((e.runtimeH - rh) * 60);
+        html += '<div class="en-row row"><span class="en-k lbl">ЗАПАС</span><span class="en-v on">&#8776; ' + rh + ' ГОД ' + pad(rm) + ' ХВ</span></div>';
+      }
+    }
+    if (e.pv !== null && e.pv !== undefined) {
+      html += '<div class="en-row row"><span class="en-k lbl">СЕС</span><span class="en-v on">' + e.pv + ' Вт</span></div>';
+    }
+  } else {
+    html += '<div class="msg dim">ІНВЕРТОР: НЕМАЄ ДАНИХ_</div>';
+  }
+  html += '</div>';
+  if (d.home && d.home.length) {
+    html += '<div class="home-col col bd">';
+    for (i = 0; i < d.home.length; i++) {
+      var h = d.home[i];
+      html += '<div class="hm-row"><div class="hm-name lbl up">' + esc(h.name) + '</div>' +
+        '<div class="hm-val ' + (h.error ? 'dim' : 'on') + '">' + (h.error ? 'НЕМАЄ ДАНИХ' : esc(h.parts.join(' · ') || '—')) + '</div></div>';
+    }
+    html += '</div>';
+  }
+  html += '</div>';
+  state.agendaHTML = '';
+  $('agenda').innerHTML = html;
+
+  // у заголовку — помітне нагадування, що світла немає
+  var brand = $('brand');
+  if (e && e.gridOn === false) { brand.className = 'brand on'; brand.innerHTML = '&#10005; БЕЗ СВІТЛА ' + hm((Date.now() - state.offSince) / 1000); }
+  else { brand.className = 'brand lbl'; brand.innerHTML = '&#9679; CASIO &nbsp;&#183;&nbsp; ДІМ'; }
 }
 
 // ── СТАРТ ──────────────────────────────────────────────────────
@@ -560,7 +664,7 @@ tick();
 setInterval(tick, 1000);
 loadAlerts();   setInterval(loadAlerts, 30 * 1000);
 loadWeather();  setInterval(loadWeather, 10 * 60 * 1000);
-loadAgenda();   setInterval(loadAgenda, 10 * 60 * 1000);
+loadPanel();    setInterval(loadPanel, 60 * 1000);
 loadRates();    setInterval(loadRates, 60 * 60 * 1000);
 document.addEventListener('touchstart', function () {}, false);
 </script>
