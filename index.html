@@ -198,8 +198,12 @@
 
   <div id="pass-overlay" class="col hide">
     <div class="on" style="font-size:24px;letter-spacing:0.15em;">ПАРОЛЬ ДО КАЛЕНДАРЯ</div>
-    <input id="pass-input" class="on" type="password" autocomplete="off" onkeydown="if(event.keyCode===13)submitPass();">
-    <button class="mode-btn act" onclick="submitPass()">OK</button>
+    <input id="pass-input" class="on" type="password" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" onkeydown="if(event.keyCode===13)submitPass();">
+    <div class="row">
+      <button class="mode-btn act" onclick="submitPass()">OK</button>
+      <button class="mode-btn" onclick="skipPass()">БЕЗ КАЛЕНДАРЯ</button>
+    </div>
+    <div class="dim" id="pass-err" style="font-size:16px;letter-spacing:0.12em;margin-top:18px;min-height:20px;"></div>
   </div>
 </div>
 </div>
@@ -478,10 +482,19 @@ function renderAlertTimer() {
 
 // ── КАЛЕНДАР ───────────────────────────────────────────────────
 function loadAgenda() {
-  var secret = store('dash-secret') || '';
+  if (state.calSkipped) return;
+  // пароль тримаємо і в пам'яті: у приватному режимі Safari на iOS 9 localStorage не працює
+  var secret = state.secret || store('dash-secret') || '';
   get('api/calendar' + (secret ? '?secret=' + encodeURIComponent(secret) : ''), function (err, d) {
     var box = $('agenda');
-    if (err === 401) { setClass($('pass-overlay'), 'hide', false); $('pass-input').focus(); return; }
+    if (err === 401) {
+      $('pass-err').textContent = secret ? 'НЕВІРНИЙ ПАРОЛЬ, СПРОБУЙТЕ ЩЕ' : '';
+      $('pass-input').value = '';
+      setClass($('pass-overlay'), 'hide', false);
+      $('pass-input').focus();
+      return;
+    }
+    setClass($('pass-overlay'), 'hide', true);
     if (err || !d) { if (!state.agendaOk) box.innerHTML = '<div class="msg dim">НЕМАЄ ЗВʼЯЗКУ З КАЛЕНДАРЕМ_</div>'; return; }
     state.agendaOk = true;
     state.agendaHTML = '';
@@ -524,11 +537,17 @@ function trimOverflow(box) {
   while (box.lastChild && hasClass(box.lastChild, 'ag-day')) box.removeChild(box.lastChild);
 }
 function submitPass() {
-  var v = $('pass-input').value;
+  var v = $('pass-input').value.replace(/^\s+|\s+$/g, '');
   if (!v) return;
+  state.secret = v;
   store('dash-secret', v);
-  setClass($('pass-overlay'), 'hide', true);
+  $('pass-err').textContent = 'ПЕРЕВІРКА_';
   loadAgenda();
+}
+function skipPass() {
+  state.calSkipped = true;
+  setClass($('pass-overlay'), 'hide', true);
+  $('agenda').innerHTML = '<div class="msg dim">КАЛЕНДАР ВИМКНЕНО.<br>ОНОВІТЬ СТОРІНКУ, ЩОБ ВВЕСТИ ПАРОЛЬ</div>';
 }
 
 // ── СТАРТ ──────────────────────────────────────────────────────
