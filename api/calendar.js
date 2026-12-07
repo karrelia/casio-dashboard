@@ -207,7 +207,7 @@ module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 'no-store');
 
-  if (cfg.DASH_SECRET && (req.query || {}).secret !== cfg.DASH_SECRET) {
+  if (cfg.DASH_SECRET && String((req.query || {}).secret || '').trim() !== cfg.DASH_SECRET) {
     res.status(401).json({ error: 'Unauthorized' });
     return;
   }
