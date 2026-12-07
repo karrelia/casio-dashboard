@@ -41,11 +41,11 @@ function describe(st) {
   if ((x = first(st, ['humidity', 'humidity_value', 'va_humidity', 'humidity_indoor'])) && typeof x.value === 'number') parts.push(Math.round(x.value) + '%');
   if ((x = first(st, ['cur_voltage', 'voltage'])) && typeof x.value === 'number') parts.push(r1(x.value) + ' В');
   if ((x = first(st, ['cur_power', 'power'])) && typeof x.value === 'number') parts.push(Math.round(x.value) + ' Вт');
-  if ((x = first(st, ['cur_current', 'current'])) && typeof x.value === 'number' && parts.length < 3) {
+  if ((x = first(st, ['cur_current', 'current'])) && typeof x.value === 'number' && parts.length < 2) { // струм — лише коли інших показників мало
     parts.push((/ma/i.test(x.unit) || x.value > 100 ? r1(x.value / 1000) : r1(x.value)) + ' А');
   }
   if ((x = first(st, ['battery_percentage', 'battery_state'])) && typeof x.value === 'number') parts.push(Math.round(x.value) + '%');
-  if ((x = first(st, ['switch', 'switch_1'])) && typeof x.value === 'boolean' && parts.length < 3) parts.push(x.value ? 'ВКЛ' : 'ВИМК');
+  if ((x = first(st, ['switch', 'switch_1'])) && typeof x.value === 'boolean' && parts.length < 2) parts.push(x.value ? 'ВКЛ' : 'ВИМК');
   if (!parts.length) { // невідомий пристрій: перші числові показники
     Object.keys(st).forEach(function (k) {
       var v = st[k];

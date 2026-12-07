@@ -18,7 +18,6 @@
 | Погода зараз | температура, стан, відчувається, вологість, вітер і пориви, тиск (мм), макс./мін., опади, схід/захід | Open-Meteo (без ключа) | 10 хв |
 | Прогноз | 6 точок через кожні 2 год + 4 дні | Open-Meteo | 10 хв |
 | Події | 7 днів, згруповані по днях (сьогодні / завтра / …) | Google Calendar, iCloud, Outlook (ICS) | 10 хв |
-| Курс НБУ | USD, EUR, PLN і зміна за день ▲▼ | bank.gov.ua | 1 год |
 
 Додатково:
 - **4 теми** (зелена, синя, бурштинова, ч/б) — кнопки вгорі праворуч, вибір запам'ятовується.
@@ -97,7 +96,6 @@ sudo systemctl enable --now casio-dashboard
 | `ALERT_REGION` | Полтавська область | Область для тривог (як в офіційному списку, напр. `м. Київ`) |
 | `ALERTS_IN_UA_TOKEN` | — | Токен [alerts.in.ua](https://alerts.in.ua/api-request): точніші дані, видно тривоги по районах |
 | `ALERT_DISTRICT` | — | Із токеном: ваш район/громада теж вмикає банер |
-| `RATES` | USD,EUR,PLN | Валюти НБУ |
 | `CAL_NAME_N`, `CAL_ICS_N` | — | До 6 ICS-календарів |
 | `CAL_APPS_SCRIPT_URL` | — | Календар через Google Apps Script |
 | `DASH_SECRET` | — | Пароль на календар |
@@ -190,7 +188,6 @@ index.html        — екран (ES5, один файл)
 server.js         — локальний сервер без залежностей
 api/weather.js    — погода (Open-Meteo)
 api/alerts.js     — повітряна тривога
-api/rates.js      — курс НБУ
 api/calendar.js   — ICS / Apps Script, повтори, часові пояси
 api/home.js       — енергія (SmartESS) та пристрої Smart Life (Tuya)
 lib/              — налаштування й робота з часовими поясами
