@@ -25,8 +25,8 @@ var PORT = +(process.env.PORT || 8080);
 var API = {
   weather: require('./api/weather'),
   calendar: require('./api/calendar'),
-  alerts: require('./api/alerts'),
-  rates: require('./api/rates')
+  home: require('./api/home'),
+  alerts: require('./api/alerts')
 };
 
 // Лише ці файли віддаються як статика (.env та код сервера — ніколи)
