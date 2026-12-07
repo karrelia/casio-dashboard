@@ -613,7 +613,7 @@ function renderHome() {
       : '<span class="dim">—</span>';
     html += '<div class="en-row row"><span class="en-k lbl">МЕРЕЖА</span><span class="en-v">' + grid + '</span></div>';
     if (e.load !== null && e.load !== undefined) {
-      html += '<div class="en-row row"><span class="en-k lbl">НАВАНТ.</span><span class="en-v on">' + e.load + ' Вт</span></div>';
+      html += '<div class="en-row row"><span class="en-k lbl">НАВАНТ.</span><span class="en-v on">' + (e.loadEstimated ? '&#8776; ' : '') + e.load + ' Вт</span></div>';
     }
     if (e.pv !== null && e.pv !== undefined) {
       html += '<div class="en-row row"><span class="en-k lbl">СЕС</span><span class="en-v on">' + e.pv + ' Вт</span></div>';
