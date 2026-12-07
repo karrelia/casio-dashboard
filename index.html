@@ -219,11 +219,12 @@
   <div id="night"></div>
 
   <div id="pass-overlay" class="col hide">
-    <div class="on" style="font-size:24px;letter-spacing:0.15em;">ПАРОЛЬ ДО КАЛЕНДАРЯ</div>
+    <div class="on" style="font-size:24px;letter-spacing:0.15em;">ПАРОЛЬ ДАШБОРДА</div>
+    <div class="dim" style="font-size:14px;letter-spacing:0.1em;margin-top:6px;">ЗНАЧЕННЯ DASH_SECRET У VERCEL</div>
     <input id="pass-input" class="on" type="password" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" onkeydown="if(event.keyCode===13)submitPass();">
     <div class="row">
       <button class="mode-btn act" onclick="submitPass()">OK</button>
-      <button class="mode-btn" onclick="skipPass()">БЕЗ КАЛЕНДАРЯ</button>
+      <button class="mode-btn" onclick="skipPass()">ПРОПУСТИТИ</button>
     </div>
     <div class="dim" id="pass-err" style="font-size:16px;letter-spacing:0.12em;margin-top:18px;min-height:20px;"></div>
   </div>
