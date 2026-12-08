@@ -304,7 +304,7 @@
       <button class="mode-btn rd-ctl" id="nw-show" onclick="setNews(!news.on)">&#9654; ПОКАЗАТИ</button>
       <button class="mode-btn rd-ctl" onclick="closeNews()">ЗАКРИТИ</button>
     </div>
-    <div class="rd-note lbl">&#10003; — ПОКАЗУВАТИ &#183; &#9650;&#9660; — ПОРЯДОК: СПЕРШУ НОВИНИ ВЕРХНЬОГО КАНАЛУ</div>
+    <div class="rd-note lbl">&#10003; — ПОКАЗУВАТИ &#183; &#9650;&#9660; — ПОРЯДОК &#183; ПІДСУМОК — ПЕРЕД НОВИНАМИ</div>
   </div>
 
   <div id="pass-overlay" class="col hide">
@@ -579,6 +579,9 @@ var news = { on: false, all: [], chans: [], items: [], i: 0, n: 0, loaded: 0, co
 news.cfg = (function () { try { return JSON.parse(store('news-channels') || 'null') || { order: [], off: {} }; } catch (e) { return { order: [], off: {} }; } })();
 if (!news.cfg.off) news.cfg.off = {};
 if (!news.cfg.order) news.cfg.order = [];
+// підсумок головних подій (пише Claude на сервері) — показується перед новинами
+news.dg = { points: [], at: 0, hours: 12, loaded: 0, key: '', state: '', busy: false };
+function newsDgOn() { return news.cfg.dg !== false; }
 
 function setNews(on) {
   news.on = on;
@@ -601,7 +604,8 @@ function newsOrder() {
 }
 // черга показу: спершу всі свіжі новини першого каналу (найновіші першими), потім другого…
 function newsBuild() {
-  var order = newsOrder(), list = [], i, j;
+  var order = newsOrder(), list = [], i, j, p = news.dg.points;
+  if (newsDgOn()) for (i = 0; i < p.length; i++) list.push({ dg: true, text: p[i], t: news.dg.at, k: i + 1, n: p.length });
   for (i = 0; i < order.length; i++) {
     if (news.cfg.off[order[i].ch]) continue;
     for (j = 0; j < news.all.length; j++) if (news.all[j].ch === order[i].ch) list.push(news.all[j]);
@@ -616,7 +620,9 @@ function newsSave() {
   newsBuild();
   renderNewsList();
   if (news.on) { news.i = 0; newsNext(); }
+  loadDigest();
 }
+function newsToggleDg() { news.cfg.dg = !newsDgOn(); newsSave(); }
 function newsToggleCh(i) { var c = newsOrder()[i]; if (!c) return; news.cfg.off[c.ch] = !news.cfg.off[c.ch]; if (!news.cfg.off[c.ch]) delete news.cfg.off[c.ch]; newsSave(); }
 function newsMove(i, dir) {
   var order = newsOrder(), j = i + dir, names = [], k;
@@ -627,7 +633,12 @@ function newsMove(i, dir) {
   newsSave();
 }
 function renderNewsList() {
-  var order = newsOrder(), html = '', i, c, on;
+  var order = newsOrder(), html = '', i, c, on, dg = newsDgOn(), hid = ' style="visibility:hidden"';
+  if (order.length) html += '<div class="nw-row row bd">' +
+      '<button class="mode-btn nw-chk' + (dg ? ' act' : '') + '" onclick="newsToggleDg()">' + (dg ? '&#10003;' : '&#8203;') + '</button>' +
+      '<span class="nw-name ' + (dg ? 'on' : 'dim') + '">&#9632; ПІДСУМОК ЗА ' + news.dg.hours + ' ГОД</span>' +
+      '<span class="nw-n dim">' + (news.dg.busy ? 'ГОТУЄТЬСЯ_' : news.dg.points.length ? news.dg.points.length + ' ПУНКТ.' : '&#8212;') + '</span>' +
+      '<button class="mode-btn nw-mv"' + hid + '>&#9650;</button><button class="mode-btn nw-mv"' + hid + '>&#9660;</button></div>';
   for (i = 0; i < order.length; i++) {
     c = order[i]; on = !news.cfg.off[c.ch];
     html += '<div class="nw-row row bd">' +
@@ -639,7 +650,8 @@ function renderNewsList() {
   }
   $('nw-list').innerHTML = html || '<div class="dim" style="font-size:20px;letter-spacing:0.1em;padding:20px 0;text-align:center;">ЗАВАНТАЖЕННЯ_</div>';
   var cnt = 0; for (i = 0; i < order.length; i++) if (!news.cfg.off[order[i].ch]) cnt++;
-  $('nw-status').innerHTML = order.length ? 'ПОКАЗУВАТИ: ' + cnt + ' З ' + order.length + ' &#183; У ЧЕРЗІ ' + news.items.length + ' НОВИН' : '&#8203;';
+  $('nw-status').innerHTML = order.length ? 'КАНАЛІВ: ' + cnt + ' З ' + order.length + ' &#183; У ЧЕРЗІ ' + (news.items.length - newsDgCount()) + ' НОВИН' +
+    (dg && news.dg.state ? ' &#183; ПІДСУМОК: ' + esc(news.dg.state) : '') : '&#8203;';
 }
 function openNews() {
   renderNewsList();
@@ -661,6 +673,40 @@ function loadNews() {
     if (!hasClass($('news-overlay'), 'hide')) renderNewsList();
     if (!news.items.length) { newsMsg(news.all.length ? 'НЕ ВИБРАНО ЖОДНОГО КАНАЛУ З НОВИНАМИ' : 'ЗА ОСТАННІ ГОДИНИ НОВИН НЕМАЄ'); return; }
     if (!was && news.on) { news.i = 0; newsNext(); }
+    loadDigest();
+  });
+}
+function newsDgCount() { var c = 0; while (c < news.items.length && news.items[c].dg) c++; return c; }
+// підсумок для вибраних каналів; сервер перераховує його раз на кілька годин, тут лише забираємо готовий
+function loadDigest() {
+  if (!newsDgOn() || !news.chans.length || news.dg.busy) return;
+  var order = newsOrder(), ch = [], i;
+  for (i = 0; i < order.length; i++) if (!news.cfg.off[order[i].ch]) ch.push(order[i].ch);
+  ch.sort();
+  var key = ch.join(',');
+  if (!key || (key === news.dg.key && Date.now() - news.dg.loaded < 10 * 60000)) return;
+  if (key !== news.dg.key) { news.dg.points = []; news.dg.state = ''; newsBuild(); }
+  var secret = state.secret || store('dash-secret') || '';
+  news.dg.busy = true;
+  if (!hasClass($('news-overlay'), 'hide')) renderNewsList();
+  get('api/digest?ch=' + encodeURIComponent(key) + (secret ? '&secret=' + encodeURIComponent(secret) : ''), function (err, d) {
+    news.dg.busy = false;
+    news.dg.key = key;
+    news.dg.loaded = Date.now();
+    if (err || !d) news.dg.state = err === 401 ? 'ПОТРІБЕН ПАРОЛЬ' : 'НЕМАЄ ЗВʼЯЗКУ';
+    else if (d.configured === false) { news.dg.points = []; news.dg.state = 'ДОДАЙТЕ ANTHROPIC_API_KEY У VERCEL'; }
+    else {
+      news.dg.points = d.points || [];
+      if (d.at) news.dg.at = d.at;
+      if (d.hours) news.dg.hours = d.hours;
+      news.dg.state = d.error ? String(d.error).toUpperCase() : d.pending ? 'ГОТУЄТЬСЯ_' : '';
+      if (d.pending) news.dg.loaded = Date.now() - 9 * 60000; // інший пристрій уже готує — спитати за хвилину
+    }
+    var was = news.items.length, had = newsDgCount();
+    newsBuild();
+    if (!had && newsDgCount()) news.i = 0; // підсумок щойно зʼявився — показати його наступним, з 1-го пункту
+    if (!hasClass($('news-overlay'), 'hide')) renderNewsList();
+    if (!was && news.items.length && news.on) { news.i = 0; newsNext(); }
   });
 }
 function newsMsg(m) {
@@ -677,9 +723,11 @@ function newsNext() {
   if (!news.on) return;
   if (!news.items.length) { if (news.configured) newsMsg(news.loaded && news.all.length ? 'НЕ ВИБРАНО ЖОДНОГО КАНАЛУ З НОВИНАМИ' : 'ЗАВАНТАЖЕННЯ_'); return; }
   if (news.i >= news.items.length) { news.i = 0; if (Date.now() - news.loaded > 4 * 60000) loadNews(); }
-  var it = news.items[news.i], d = new Date(it.t);
-  $('tk-head').innerHTML = '&#9632; НОВИНИ &#183; ' + esc(it.title.toUpperCase()) + ' &#183; ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) +
-    ' &#183; ' + (news.i + 1) + '/' + news.items.length;
+  var it = news.items[news.i], d = new Date(it.t), skip = newsDgCount();
+  $('tk-head').innerHTML = it.dg
+    ? '&#9632; ПІДСУМОК ЗА ' + news.dg.hours + ' ГОД &#183; СТАНОМ НА ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ' &#183; ' + it.k + '/' + it.n
+    : '&#9632; НОВИНИ &#183; ' + esc(it.title.toUpperCase()) + ' &#183; ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) +
+      ' &#183; ' + (news.i + 1 - skip) + '/' + (news.items.length - skip);
   news.i++;
   var r = $('tk-run'), vw = $('tk-view').offsetWidth;
   newsStop();

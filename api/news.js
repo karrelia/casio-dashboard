@@ -40,11 +40,12 @@ function clean(html, max) {
   return s;
 }
 
-async function readChannel(name, max) {
+// before — номер посту: сторінка з попередніми (старшими) постами, як при прокрутці вгору
+async function readChannel(name, max, before) {
   var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   var timer = ctl && setTimeout(function () { ctl.abort(); }, 10000);
   try {
-    var r = await fetch('https://t.me/s/' + name, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; casio-dashboard)', 'Accept-Language': 'uk,en' }, signal: ctl && ctl.signal });
+    var r = await fetch('https://t.me/s/' + name + (before ? '?before=' + before : ''), { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; casio-dashboard)', 'Accept-Language': 'uk,en' }, signal: ctl && ctl.signal });
     if (!r.ok) throw new Error('t.me/' + name + ': HTTP ' + r.status);
     var html = await r.text();
     var title = (/<meta property="og:title" content="([^"]*)"/.exec(html) || [])[1];
@@ -90,3 +91,4 @@ module.exports = async function handler(req, res) {
 };
 module.exports.clean = clean;
 module.exports.channels = channels;
+module.exports.readChannel = readChannel;
