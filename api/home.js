@@ -69,6 +69,32 @@ function describe(st) {
   return parts.slice(0, 3);
 }
 
+// Заряд АКБ. Напруга й струм — з монітора АКБ із шунтом, якщо він є в Smart Life (бачить і окремий
+// MPPT-контролер), інакше з інвертора. Відсоток — за кривою типу АКБ (BATTERY_SOC), або як каже
+// інвертор (BATTERY_SOC=inverter), або як каже монітор (BATTERY_SOC=monitor).
+function batteryState(e, mon, raw) {
+  var wh = parseFloat(env('BATTERY_WH', '0')), reserve = parseFloat(env('BATTERY_RESERVE', '10'));
+  var socType = env('BATTERY_SOC', 'lifepo4').toLowerCase(), amps = e.battA;
+  if (raw) raw.battery = mon || null;
+  if (mon) {
+    e.battVInverter = e.battV;
+    e.battV = mon.voltage;
+    // струм зі знаком (+ заряд, − розряд); якщо монітор знак не передає — напрям беремо з інвертора
+    amps = mon.signed ? mon.current : (e.battA < 0 ? -Math.abs(mon.current) : Math.abs(mon.current));
+    e.battA = Math.round(amps * 10) / 10;
+    e.battBy = 'monitor';
+  }
+  if (socType === 'monitor' && mon && mon.percent !== null) {
+    e.socInverter = e.socEstimated ? null : e.soc; e.soc = Math.round(mon.percent); e.socEstimated = false; e.socBy = 'monitor';
+  } else if (socType !== 'inverter' && socType !== 'monitor' && e.battV) {
+    var v = soc.fromVoltage(e.battV, amps, socType, parseFloat(env('BATTERY_R', '0.005')));
+    if (v !== null) { e.socInverter = e.socEstimated ? null : e.soc; e.soc = v; e.socEstimated = false; e.socBy = socType; }
+  }
+  if (wh > 0 && e.soc !== null && e.load > 20 && (e.gridOn === false || e.battA < 0)) {
+    e.runtimeH = r1(Math.max(0, e.soc - reserve) / 100 * wh / e.load);
+  }
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   var q = req.query || {};
@@ -87,16 +113,7 @@ module.exports = async function handler(req, res) {
   var jobs = [];
 
   if (hasDess) jobs.push(dess.read(dOpt).then(function (r) {
-    var e = r.data, wh = parseFloat(env('BATTERY_WH', '0')), reserve = parseFloat(env('BATTERY_RESERVE', '10'));
-    // відсоток заряду: за кривою типу АКБ (BATTERY_SOC), або як каже інвертор (BATTERY_SOC=inverter)
-    var socType = env('BATTERY_SOC', 'lifepo4').toLowerCase();
-    if (socType !== 'inverter' && e.battV) {
-      var v = soc.fromVoltage(e.battV, e.battA, socType, parseFloat(env('BATTERY_R', '0.005')));
-      if (v !== null) { e.socInverter = e.socEstimated ? null : e.soc; e.soc = v; e.socEstimated = false; e.socBy = socType; }
-    }
-    if (wh > 0 && e.soc !== null && e.load > 20 && (e.gridOn === false || e.battA < 0)) {
-      e.runtimeH = r1(Math.max(0, e.soc - reserve) / 100 * wh / e.load);
-    }
+    var e = r.data;
     if (debug) raw.smartess = { picked: e._src, device: r.device, items: r.items };
     delete e._src;
     out.energy = e;
@@ -109,11 +126,14 @@ module.exports = async function handler(req, res) {
 
   if (hasTuya) jobs.push(tuyahome.read(tOpt, devices, cfg.TZ, describe, tuyaWhy, debug).then(function (t) {
     out.home = t.home; out.meter = t.meter;
+    if (t.battery && Date.now() - t.at < 15 * 60000) out.battMon = t.battery;
     out.errors = out.errors.concat(t.errors || []);
     if (debug) { raw.tuya = t.raw; raw.tuyaEndpoint = t.endpoint; raw.meterDay = t.dayStat; raw.meterRun = t.mrun; raw.tuyaAt = new Date(t.at).toISOString(); }
   }).catch(function (err) { out.errors.push('Smart Life: ' + err.message); }));
 
   await Promise.all(jobs);
+  if (out.energy) batteryState(out.energy, out.battMon, debug ? raw : null);
+  delete out.battMon;
   // облік роботи котла на сервері (якщо підключено сховище); інакше рахує сам iPad
   if (out.heat.length) {
     try { out.boiler = await runtime.current(out.heat, cfg.TZ); } catch (err) { out.errors.push(err.message); }
