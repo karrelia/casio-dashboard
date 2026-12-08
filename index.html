@@ -146,18 +146,18 @@
     .th-big { margin-bottom:0; }
     .th-big .th-main { margin-top:0; }
     .th-big .seg { font-size:96px; }
-    .th-head { -webkit-align-items:center; align-items:center; height:32px; margin-bottom:7px; }
+    .th-head { -webkit-align-items:center; align-items:center; height:26px; margin-bottom:6px; }
     .th-head .en-k { width:auto; margin-right:14px; }
-    .th-hum { margin-left:auto; padding-left:10px; white-space:nowrap; line-height:1; -webkit-align-items:flex-end; align-items:flex-end; }
-    .th-hum .lbl { font-size:11px; letter-spacing:0.12em; }
-    .th-hum .on { font-size:22px; letter-spacing:0.02em; margin-top:1px; }
+    .th-tgt { margin-left:auto; padding-left:10px; font-size:26px; line-height:1; letter-spacing:0.02em; white-space:nowrap; }
+    .th-hum { line-height:1; }
+    .th-hum .lbl { font-size:12px; letter-spacing:0.12em; }
+    .th-hum .on { font-size:26px; letter-spacing:0.02em; margin-top:3px; }
     .th-side { margin-left:8px; -webkit-align-self:stretch; align-self:stretch; -webkit-justify-content:space-between; justify-content:space-between;
       -webkit-align-items:flex-start; align-items:flex-start; white-space:nowrap; }
     .th-side .pc { font-size:34px; line-height:1; }
-    .th-set { font-size:20px; }
     /* плашки стану (МЕРЕЖА, КОТЕЛ) — однакового розміру */
     .en-chip.st-chip { font-size:21px; line-height:1.15; padding:0 8px; display:inline-block; vertical-align:middle; }
-    .th-run { font-size:24px; margin-top:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .th-run { font-size:24px; line-height:1.1; margin-top:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .th-run .lbl { font-size:15px; letter-spacing:0.12em; }
 
     .status { font-size:12px; letter-spacing:0.14em; margin-left:auto; white-space:nowrap; padding-left:12px; }
@@ -919,12 +919,13 @@ function renderHome() {
         var chip = t.heating ? '<span class="en-chip st-chip inv">ON</span>'
           : '<span class="en-chip st-chip hm-idle on">OFF</span>';
         var run = boilerRun(t.id);
-        // заголовок — лише «КОТЕЛ»; вологість у кімнаті праворуч, великими цифрами
+        // заголовок: «КОТЕЛ [ON]» і праворуч задана температура (шрифтом як «ЗАПАС»);
+        // вологість — під °C, праворуч від цифр
         html += '<div class="hm-row th-big"><div class="th-head row"><span class="en-k lbl">КОТЕЛ</span>' + chip +
-          (t.hum !== null && t.hum !== undefined ? '<span class="th-hum col"><span class="lbl">ВОЛОГІСТЬ</span><span class="on">' + Math.round(t.hum) + '%</span></span>' : '') + '</div>' +
+          (t.set !== null && t.set !== undefined && t.mode !== 'off' ? '<span class="th-tgt on">&#8594; ' + (Math.round(t.set * 10) / 10) + '&#176;</span>' : '') + '</div>' +
           '<div class="th-main row"><span class="glow">' + segNum(t.temp.toFixed(1)) + '</span>' +
           '<span class="th-side col"><span class="pc dim">&#176;C</span>' +
-          (t.set !== null && t.set !== undefined && t.mode !== 'off' ? '<span class="th-set dim">&#8594; ' + (Math.round(t.set * 10) / 10) + '&#176;</span>' : '') +
+          (t.hum !== null && t.hum !== undefined ? '<span class="th-hum col"><span class="lbl">ВОЛОГ.</span><span class="on">' + Math.round(t.hum) + '%</span></span>' : '') +
           '</span></div>' +
           (run ? '<div class="th-run on">' + run + '</div>' : '') + '</div>';
         continue;
