@@ -102,7 +102,7 @@ module.exports = async function handler(req, res) {
   if (hasTuya) devices.forEach(function (d) {
     jobs.push(tuya.status(tOpt, d.id).then(function (st) {
       out.home.push({ id: d.id, name: d.name, parts: describe(st) });
-      if (debug) (raw.tuya = raw.tuya || {})[d.name] = st;
+      if (debug) { (raw.tuya = raw.tuya || {})[d.name] = st; raw.tuyaEndpoint = tuya.endpoint(); }
     }).catch(function (err) {
       out.home.push({ id: d.id, name: d.name, parts: [], error: true, code: err.code || '', why: tuyaWhy(err.code) });
       out.errors.push(d.name + ': ' + err.message);
