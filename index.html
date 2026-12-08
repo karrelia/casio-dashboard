@@ -215,7 +215,7 @@
     #radio-overlay .rd-st { width:23%; margin:5px 1%; padding:13px 4px; font-size:17px; letter-spacing:0.06em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .portrait #radio-overlay .rd-st { width:31.3%; margin:6px 1%; padding:18px 4px; }
     #radio-overlay .rd-ctl, #news-overlay .rd-ctl { font-size:20px; padding:10px 30px; margin:8px 8px 0; }
-    .rd-note { font-size:13px; letter-spacing:0.1em; margin-top:16px; }
+    .rd-note { font-size:13px; letter-spacing:0.1em; margin-top:16px; text-align:center; line-height:1.6; }
     #news-overlay { position:absolute; left:0; top:0; right:0; bottom:0; z-index:9; -webkit-justify-content:center; justify-content:center; -webkit-align-items:center; align-items:center; }
     .nw-list { width:78%; margin:14px 0 10px; }
     .portrait .nw-list { width:90%; }
@@ -301,7 +301,11 @@
       <button class="mode-btn rd-ctl" onclick="radioBeep()">&#9835; ТЕСТ ЗВУКУ</button>
       <button class="mode-btn rd-ctl" onclick="closeRadio()">ЗАКРИТИ</button>
     </div>
-    <div class="rd-note lbl">ГУЧНІСТЬ — КНОПКАМИ НА iPAD · ТИХО? ПЕРЕВІРТЕ ПЕРЕМИКАЧ ЗБОКУ</div>
+    <div class="row">
+      <button class="mode-btn rd-ctl" id="al-sound" onclick="alarmToggle()">&#9888; СИГНАЛ ПРО ЦІЛІ: ТАК</button>
+      <button class="mode-btn rd-ctl" onclick="alarmUnlock(); alarmPlay()">&#9654; ПРОСЛУХАТИ</button>
+    </div>
+    <div class="rd-note lbl">ГУЧНІСТЬ — КНОПКАМИ НА iPAD · ТИХО? ПЕРЕВІРТЕ ПЕРЕМИКАЧ ЗБОКУ<br>СИГНАЛ ЗВУЧИТЬ ПІСЛЯ ПЕРШОГО ДОТИКУ ДО ЕКРАНА</div>
   </div>
 
   <div id="news-overlay" class="col hide">
@@ -473,6 +477,60 @@ document.addEventListener('touchend', function (e) {
   if (e.target && e.target.tagName === 'BUTTON') return;
   if (hasClass(document.body, 'is-night')) { state.wakeUntil = Date.now() + 60000; applyNight(); setTimeout(applyNight, 61000); }
 }, false);
+
+// ── ЗВУКОВИЙ СИГНАЛ: ціль зайшла в радіус THREAT_RADIUS_KM ─────
+// Через Web Audio — звучить поверх радіо, не зупиняючи його. iOS дозволяє звук лише після дотику,
+// тому перший дотик до екрана «розблоковує» звук; далі сигнал може пролунати сам.
+var alarm = { ctx: null, on: store('alarm-sound') !== '0', unlocked: false, seen: {}, last: 0 };
+function alarmCtx() {
+  var C = window.AudioContext || window.webkitAudioContext;
+  if (!alarm.ctx && C) { try { alarm.ctx = new C(); } catch (e) { alarm.ctx = null; } }
+  return alarm.ctx;
+}
+function alarmUnlock() {
+  var c = alarmCtx(); if (!c) return;
+  if (c.state === 'suspended' && c.resume) c.resume();
+  if (alarm.unlocked) return;
+  var s = c.createBufferSource(); // тиша на 1 відлік — саме вона й «відмикає» звук на iOS
+  s.buffer = c.createBuffer(1, 1, 22050);
+  s.connect(c.destination);
+  if (s.start) s.start(0); else s.noteOn(0);
+  alarm.unlocked = true;
+}
+document.addEventListener('touchend', alarmUnlock, false);
+document.addEventListener('click', alarmUnlock, false);
+function alarmTone(c, f, at, dur) {
+  var o = c.createOscillator(), g = c.createGain ? c.createGain() : c.createGainNode();
+  try { o.type = 'square'; } catch (e) {}
+  o.frequency.value = f;
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(0.35, at + 0.02);
+  g.gain.setValueAtTime(0.35, at + dur - 0.04);
+  g.gain.linearRampToValueAtTime(0, at + dur);
+  o.connect(g); g.connect(c.destination);
+  if (o.start) { o.start(at); o.stop(at + dur); } else { o.noteOn(at); o.noteOff(at + dur); }
+}
+// три пари «високий-низький», як сирена, ~2 с
+function alarmPlay() {
+  var c = alarmCtx(); if (!c) return;
+  if (c.state === 'suspended' && c.resume) c.resume();
+  var t = c.currentTime + 0.05, i;
+  for (i = 0; i < 6; i++) alarmTone(c, i % 2 ? 660 : 990, t + i * 0.34, 0.3);
+}
+function alarmToggle() {
+  alarm.on = !alarm.on;
+  store('alarm-sound', alarm.on ? '1' : '0');
+  alarmRender();
+  if (alarm.on) alarmPlay();
+}
+function alarmRender() { $('al-sound').innerHTML = '&#9888; СИГНАЛ ПРО ЦІЛІ: ' + (alarm.on ? 'ТАК' : 'НІ'); setClass($('al-sound'), 'act', alarm.on); }
+// нова ціль у радіусі (якої не було в попередньому опитуванні) — сигнал, не частіше ніж раз на хвилину
+function alarmCheck(th) {
+  var ids = th && th.ids || [], seen = {}, fresh = false, i;
+  for (i = 0; i < ids.length; i++) { seen[ids[i]] = 1; if (!alarm.seen[ids[i]]) fresh = true; }
+  alarm.seen = seen;
+  if (fresh && alarm.on && Date.now() - alarm.last > 60000) { alarm.last = Date.now(); alarmPlay(); }
+}
 
 // ── РАДІО ──────────────────────────────────────────────────────
 // Один <audio> на всю сторінку: перший запуск — дотиком (вимога iOS), далі той самий елемент
@@ -1006,6 +1064,7 @@ function loadAlerts() {
     }
     applyNight();
     renderAlertTimer();
+    alarmCheck(th);
     // поки поруч є цілі — оновлювати частіше
     clearTimeout(state.alertFast);
     if (t0) state.alertFast = setTimeout(loadAlerts, 15000);
@@ -1323,6 +1382,7 @@ setTimeout(renderAgenda, 3000); // після завантаження шриф�
 window.addEventListener('orientationchange', function () { setTimeout(function () { fit(); renderAgenda(); }, 300); }, false);
 tick();
 setInterval(tick, 1000);
+alarmRender();
 loadAlerts();   setInterval(loadAlerts, 30 * 1000);
 loadWeather();  setInterval(loadWeather, 10 * 60 * 1000);
 loadPanel();    setInterval(loadPanel, 60 * 1000);

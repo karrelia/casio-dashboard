@@ -49,13 +49,13 @@ async function threatsNear() {
     if (km > watch) return;
     var course = t.velocity && typeof t.velocity.bearingDeg === 'number' ? t.velocity.bearingDeg : typeof t.heading === 'number' ? t.heading : null;
     var toHome = bearing(p.lat, p.lon, cfg.LAT, cfg.LON), diff = course === null ? null : Math.abs(((course - toHome) % 360 + 540) % 360 - 180);
-    list.push({ type: t.type, label: TYPE[t.type] || 'ЦІЛЬ', km: Math.round(km), dir: compass(bearing(cfg.LAT, cfg.LON, p.lat, p.lon)),
+    list.push({ id: t.id, type: t.type, label: TYPE[t.type] || 'ЦІЛЬ', km: Math.round(km), dir: compass(bearing(cfg.LAT, cfg.LON, p.lat, p.lon)),
       toward: diff !== null && diff <= 40, count: t.count || 0, place: t.locality || t.district || '', conf: t.displayConfidence || t.confidenceLevel || '',
       approx: t.positionQuality === 'approx', dest: !!t.destination, unc: t.uncertaintyKm || null, at: Date.parse(t.updatedAt) || null });
   });
   list.sort(function (a, b) { return a.km - b.km; });
   var close = list.filter(function (x) { return x.km <= radius; });
-  return { radius: radius, watch: watch, danger: close.length > 0, close: close.length, list: list.slice(0, 5) };
+  return { radius: radius, watch: watch, danger: close.length > 0, close: close.length, ids: close.map(function (x) { return x.id; }), list: list.slice(0, 5) };
 }
 
 function fromLocal(str) { // 'YYYY-MM-DD HH:MM:SS' (київський час) -> мс UTC
