@@ -218,6 +218,8 @@
     .nw-name { -webkit-flex:1; flex:1; min-width:0; font-size:22px; letter-spacing:0.06em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .nw-n { font-size:15px; letter-spacing:0.1em; margin:0 14px; white-space:nowrap; }
     #news-overlay .nw-mv { width:52px; height:44px; padding:0; font-size:20px; }
+    .nw-name .nw-sub { font-size:13px; letter-spacing:0.12em; margin-top:3px; overflow:hidden; text-overflow:ellipsis; }
+    #news-overlay .nw-mdl { width:110px; height:44px; padding:0; font-size:15px; letter-spacing:0.08em; }
     #btn-radio { max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   </style>
 </head>
@@ -297,14 +299,14 @@
   </div>
 
   <div id="news-overlay" class="col hide">
-    <div class="rd-title on">&#9632; НОВИНИ &#183; КАНАЛИ</div>
+    <div class="rd-title on" id="nw-title">&#9632; НОВИНИ &#183; КАНАЛИ</div>
     <div class="dim" id="nw-status">&#8203;</div>
     <div class="nw-list" id="nw-list"></div>
     <div class="row">
       <button class="mode-btn rd-ctl" id="nw-show" onclick="setNews(!news.on)">&#9654; ПОКАЗАТИ</button>
-      <button class="mode-btn rd-ctl" onclick="closeNews()">ЗАКРИТИ</button>
+      <button class="mode-btn rd-ctl" id="nw-close" onclick="closeNews()">ЗАКРИТИ</button>
     </div>
-    <div class="rd-note lbl">&#10003; — ПОКАЗУВАТИ &#183; &#9650;&#9660; — ПОРЯДОК &#183; ПІДСУМОК — ПЕРЕД НОВИНАМИ</div>
+    <div class="rd-note lbl" id="nw-note">&#10003; — ПОКАЗУВАТИ &#183; &#9650;&#9660; — ПОРЯДОК &#183; ПІДСУМОК — ПЕРЕД НОВИНАМИ</div>
   </div>
 
   <div id="pass-overlay" class="col hide">
@@ -580,7 +582,9 @@ news.cfg = (function () { try { return JSON.parse(store('news-channels') || 'nul
 if (!news.cfg.off) news.cfg.off = {};
 if (!news.cfg.order) news.cfg.order = [];
 // підсумок головних подій (пише Claude на сервері) — показується перед новинами
-news.dg = { points: [], at: 0, hours: 12, loaded: 0, key: '', state: '', busy: false };
+news.dg = { points: [], at: 0, hours: 12, loaded: 0, key: '', state: '', busy: false, cost: null,
+  models: [], mdef: '', tin: 12000, tout: 1200, mloaded: 0 };
+news.pick = false; // екран вибору моделі замість списку каналів
 function newsDgOn() { return news.cfg.dg !== false; }
 
 function setNews(on) {
@@ -632,13 +636,64 @@ function newsMove(i, dir) {
   news.cfg.order = names;
   newsSave();
 }
+// ── вибір моделі для підсумку (OpenRouter) ──
+function newsModel() { return news.cfg.model || news.dg.mdef || ''; }
+function newsModelName() {
+  var id = newsModel(), i;
+  for (i = 0; i < news.dg.models.length; i++) if (news.dg.models[i].id === id) return news.dg.models[i].name;
+  return id ? id.split('/').pop() : '';
+}
+function newsPrice(m) { // орієнтовна ціна одного підсумку, $
+  if (m.pin === null || m.pout === null || isNaN(m.pin)) return '';
+  var c = (news.dg.tin * m.pin + news.dg.tout * m.pout) / 1e6;
+  return c < 0.001 ? '&lt;$0.001' : '$' + c.toFixed(c < 0.01 ? 3 : 2);
+}
+function loadModels(cb) {
+  var secret = state.secret || store('dash-secret') || '';
+  get('api/digest?models=1' + (secret ? '&secret=' + encodeURIComponent(secret) : ''), function (err, d) {
+    if (!err && d && d.models) {
+      news.dg.models = d.models; news.dg.mdef = d.def || ''; news.dg.mloaded = Date.now();
+      if (d.tin) news.dg.tin = d.tin; if (d.tout) news.dg.tout = d.tout;
+    } else if (!err && d && d.configured === false) news.dg.state = 'ДОДАЙТЕ OPENROUTER_API_KEY У VERCEL';
+    if (cb) cb();
+  });
+}
+function openModels() { news.pick = true; renderNewsList(); loadModels(renderNewsList); }
+function closeModels() { news.pick = false; renderNewsList(); }
+function pickModel(i) {
+  var m = news.dg.models[i]; if (!m) return;
+  news.cfg.model = m.id;
+  if (!newsDgOn()) news.cfg.dg = true;
+  news.pick = false;
+  newsSave();
+}
+function renderModels() {
+  var html = '', i, m, cur = newsModel();
+  for (i = 0; i < news.dg.models.length; i++) {
+    m = news.dg.models[i];
+    html += '<div class="nw-row row bd" onclick="pickModel(' + i + ')">' +
+      '<button class="mode-btn nw-chk' + (m.id === cur ? ' act' : '') + '">' + (m.id === cur ? '&#10003;' : '&#8203;') + '</button>' +
+      '<span class="nw-name ' + (m.id === cur ? 'on' : 'dim') + '">' + esc(String(m.name).toUpperCase()) + '</span>' +
+      '<span class="nw-n dim">' + (m.ok ? (newsPrice(m) ? '&#8776;' + newsPrice(m) : '') : 'НЕМАЄ В КАТАЛОЗІ') + '</span></div>';
+  }
+  $('nw-list').innerHTML = html || '<div class="dim" style="font-size:20px;letter-spacing:0.1em;padding:20px 0;text-align:center;">' +
+    (news.dg.state && !news.dg.models.length ? esc(news.dg.state) : 'ЗАВАНТАЖЕННЯ_') + '</div>';
+  $('nw-status').innerHTML = 'ЦІНА ОДНОГО ПІДСУМКУ' + (news.dg.cost !== null ? ' &#183; ОСТАННІЙ КОШТУВАВ $' + news.dg.cost.toFixed(4) : '');
+}
 function renderNewsList() {
+  $('nw-title').innerHTML = news.pick ? '&#9632; ПІДСУМОК &#183; МОДЕЛЬ' : '&#9632; НОВИНИ &#183; КАНАЛИ';
+  setClass($('nw-show'), 'hide', news.pick);
+  $('nw-close').innerHTML = news.pick ? '&#9664; НАЗАД' : 'ЗАКРИТИ';
+  $('nw-note').innerHTML = news.pick ? 'ПІДСУМОК ПЕРЕРАХОВУЄТЬСЯ РАЗ НА КІЛЬКА ГОДИН, ЛИШЕ КОЛИ Є НОВІ ПОСТИ'
+    : '&#10003; — ПОКАЗУВАТИ &#183; &#9650;&#9660; — ПОРЯДОК &#183; ПІДСУМОК — ПЕРЕД НОВИНАМИ';
+  if (news.pick) { renderModels(); return; }
   var order = newsOrder(), html = '', i, c, on, dg = newsDgOn(), hid = ' style="visibility:hidden"';
   if (order.length) html += '<div class="nw-row row bd">' +
       '<button class="mode-btn nw-chk' + (dg ? ' act' : '') + '" onclick="newsToggleDg()">' + (dg ? '&#10003;' : '&#8203;') + '</button>' +
-      '<span class="nw-name ' + (dg ? 'on' : 'dim') + '">&#9632; ПІДСУМОК ЗА ' + news.dg.hours + ' ГОД</span>' +
+      '<span class="nw-name ' + (dg ? 'on' : 'dim') + '"><div>&#9632; ПІДСУМОК ЗА ' + news.dg.hours + ' ГОД</div>' +
+        '<div class="nw-sub dim">' + esc((newsModelName() || 'МОДЕЛЬ ЗА ЗАМОВЧУВАННЯМ').toUpperCase()) + '</div></span>' +
       '<span class="nw-n dim">' + (news.dg.busy ? 'ГОТУЄТЬСЯ_' : news.dg.points.length ? news.dg.points.length + ' ПУНКТ.' : '&#8212;') + '</span>' +
-      '<button class="mode-btn nw-mv"' + hid + '>&#9650;</button><button class="mode-btn nw-mv"' + hid + '>&#9660;</button></div>';
+      '<button class="mode-btn nw-mdl" onclick="openModels()">МОДЕЛЬ</button></div>';
   for (i = 0; i < order.length; i++) {
     c = order[i]; on = !news.cfg.off[c.ch];
     html += '<div class="nw-row row bd">' +
@@ -654,12 +709,13 @@ function renderNewsList() {
     (dg && news.dg.state ? ' &#183; ПІДСУМОК: ' + esc(news.dg.state) : '') : '&#8203;';
 }
 function openNews() {
+  news.pick = false;
   renderNewsList();
   $('nw-show').innerHTML = news.on ? '&#9632; ПРИБРАТИ РЯДОК' : '&#9654; ПОКАЗАТИ';
   setClass($('news-overlay'), 'hide', false);
   if (Date.now() - news.loaded > 60000) loadNews();
 }
-function closeNews() { setClass($('news-overlay'), 'hide', true); }
+function closeNews() { if (news.pick) { closeModels(); return; } setClass($('news-overlay'), 'hide', true); }
 function loadNews() {
   get('api/news', function (err, d) {
     if (err || !d) { if (!news.items.length) newsMsg('НОВИНИ: НЕМАЄ ЗВʼЯЗКУ_'); return; }
@@ -678,25 +734,30 @@ function loadNews() {
 }
 function newsDgCount() { var c = 0; while (c < news.items.length && news.items[c].dg) c++; return c; }
 // підсумок для вибраних каналів; сервер перераховує його раз на кілька годин, тут лише забираємо готовий
-function loadDigest() {
-  if (!newsDgOn() || !news.chans.length || news.dg.busy) return;
+function newsDgChans() {
   var order = newsOrder(), ch = [], i;
   for (i = 0; i < order.length; i++) if (!news.cfg.off[order[i].ch]) ch.push(order[i].ch);
-  ch.sort();
-  var key = ch.join(',');
+  return ch.sort();
+}
+function newsDgKey() { var ch = newsDgChans(); return ch.length ? newsModel() + '|' + ch.join(',') : ''; }
+function loadDigest() {
+  if (!newsDgOn() || !news.chans.length || news.dg.busy) return;
+  var ch = newsDgChans(), key = newsDgKey();
   if (!key || (key === news.dg.key && Date.now() - news.dg.loaded < 10 * 60000)) return;
   if (key !== news.dg.key) { news.dg.points = []; news.dg.state = ''; newsBuild(); }
   var secret = state.secret || store('dash-secret') || '';
   news.dg.busy = true;
   if (!hasClass($('news-overlay'), 'hide')) renderNewsList();
-  get('api/digest?ch=' + encodeURIComponent(key) + (secret ? '&secret=' + encodeURIComponent(secret) : ''), function (err, d) {
+  get('api/digest?ch=' + encodeURIComponent(ch.join(',')) + (newsModel() ? '&model=' + encodeURIComponent(newsModel()) : '') + (secret ? '&secret=' + encodeURIComponent(secret) : ''), function (err, d) {
     news.dg.busy = false;
     news.dg.key = key;
     news.dg.loaded = Date.now();
     if (err || !d) news.dg.state = err === 401 ? 'ПОТРІБЕН ПАРОЛЬ' : 'НЕМАЄ ЗВʼЯЗКУ';
-    else if (d.configured === false) { news.dg.points = []; news.dg.state = 'ДОДАЙТЕ ANTHROPIC_API_KEY У VERCEL'; }
+    else if (d.configured === false) { news.dg.points = []; news.dg.state = 'ДОДАЙТЕ OPENROUTER_API_KEY У VERCEL'; }
     else {
       news.dg.points = d.points || [];
+      news.dg.cost = typeof d.cost === 'number' ? d.cost : null;
+      if (!news.dg.models.length && Date.now() - news.dg.mloaded > 3600000) loadModels(function () { if (!hasClass($('news-overlay'), 'hide')) renderNewsList(); });
       if (d.at) news.dg.at = d.at;
       if (d.hours) news.dg.hours = d.hours;
       news.dg.state = d.error ? String(d.error).toUpperCase() : d.pending ? 'ГОТУЄТЬСЯ_' : '';
@@ -707,6 +768,7 @@ function loadDigest() {
     if (!had && newsDgCount()) news.i = 0; // підсумок щойно зʼявився — показати його наступним, з 1-го пункту
     if (!hasClass($('news-overlay'), 'hide')) renderNewsList();
     if (!was && news.items.length && news.on) { news.i = 0; newsNext(); }
+    if (newsDgKey() !== key) loadDigest(); // поки чекали, змінили канали чи модель
   });
 }
 function newsMsg(m) {
