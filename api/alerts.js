@@ -20,6 +20,9 @@ function sameDistrict(name, district) {
   return !!a && !!b && (a === b || a.indexOf(b) === 0 || b.indexOf(a) === 0);
 }
 function earliest(a, b) { return a && (!b || a < b) ? a : b; }
+// Рівень тривоги: yellow — загроза дронів, red — ракети/балістика/масована атака (негайно в укриття)
+function level(x) { x = lc(x); return /red|черв/.test(x) ? 'red' : /yellow|жовт/.test(x) ? 'yellow' : null; }
+function higher(a, b) { return a === 'red' || b === 'red' ? 'red' : a || b || null; }
 
 async function getJson(url, headers) {
   var r = await fetch(url, { headers: Object.assign({ 'User-Agent': 'casio-dashboard' }, headers || {}) });
@@ -30,34 +33,37 @@ async function getJson(url, headers) {
 async function viaNeptun() {
   var d = await getJson('https://neptun.in.ua/api/v1/alerts');
   if (!d || !Array.isArray(d.raions)) throw new Error('neptun: неочікувана відповідь');
-  var district = cfg.ALERT_DISTRICT, active = false, whole = false, since = null, partial = [];
+  var district = cfg.ALERT_DISTRICT, active = false, whole = false, since = null, lvl = null, partial = [], near = [];
   (d.oblasts || []).forEach(function (o) {
-    if (o.name === cfg.ALERT_REGION || o.oblast === cfg.ALERT_REGION) { whole = true; since = earliest(Date.parse(o.since) || null, since); }
+    if (o.name === cfg.ALERT_REGION || o.oblast === cfg.ALERT_REGION) {
+      whole = true; since = earliest(Date.parse(o.since) || null, since); lvl = higher(lvl, level(o.level));
+    }
   });
   d.raions.forEach(function (r) {
     if (r.oblast !== cfg.ALERT_REGION) return;
     var t = Date.parse(r.since) || null;
-    if (!district || sameDistrict(r.name, district)) { active = true; since = earliest(t, since); }
-    else partial.push(r.name);
+    if (!district || sameDistrict(r.name, district)) { active = true; since = earliest(t, since); lvl = higher(lvl, level(r.level)); }
+    else { partial.push(r.name); near.push({ name: r.name, level: level(r.level) }); }
   });
   active = active || whole;
-  return { active: active, since: active ? since : null, partial: whole ? [] : partial,
+  return { active: active, since: active ? since : null, level: active ? lvl : null,
+           partial: whole ? [] : partial, near: whole ? [] : near,
            place: whole || !district ? cfg.ALERT_REGION : district, source: 'neptun.in.ua' };
 }
 
 async function viaAlertsInUa() {
   var d = await getJson('https://api.alerts.in.ua/v1/alerts/active.json', { 'Authorization': 'Bearer ' + cfg.ALERTS_TOKEN });
-  var district = cfg.ALERT_DISTRICT, active = false, whole = false, since = null, partial = [];
+  var district = cfg.ALERT_DISTRICT, active = false, whole = false, since = null, lvl = null, partial = [];
   (d.alerts || []).forEach(function (a) {
     if (a.alert_type && a.alert_type !== 'air_raid') return;
     if (a.location_oblast !== cfg.ALERT_REGION && a.location_title !== cfg.ALERT_REGION) return;
     var isWhole = a.location_type === 'oblast';
     var mine = !district || sameDistrict(a.location_raion, district) || sameDistrict(a.location_title, district);
     var t = a.started_at ? Date.parse(a.started_at) : null;
-    if (isWhole || mine) { active = true; whole = whole || isWhole; since = earliest(t, since); }
+    if (isWhole || mine) { active = true; whole = whole || isWhole; since = earliest(t, since); lvl = higher(lvl, level(a.alert_level || a.level)); }
     else partial.push(a.location_title);
   });
-  return { active: active, since: since, partial: whole ? [] : partial,
+  return { active: active, since: since, level: active ? lvl : null, partial: whole ? [] : partial,
            place: whole || !district ? cfg.ALERT_REGION : district, source: 'alerts.in.ua' };
 }
 

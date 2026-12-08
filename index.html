@@ -55,6 +55,10 @@
     #alert-banner .ab-sub { font-size:19px; letter-spacing:0.1em; margin-left:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
     #alert-banner .ab-timer { font-size:34px; margin-left:auto; padding-left:14px; white-space:nowrap; }
     .portrait #alert-banner .t-long { display:none; }
+    /* рівень тривоги — справжніми кольорами, незалежно від теми */
+    #alert-banner.lv-red, #alert-chip.lv-red { background-color:#E5302A; color:#FFFFFF; }
+    #alert-banner.lv-yellow, #alert-chip.lv-yellow { background-color:#F5C518; color:#1A1400; }
+    .lv-dot-red { color:#FF4A3D; } .lv-dot-yellow { color:#F5C518; }
     .portrait #alert-banner .ab-sub { font-size:16px; letter-spacing:0.06em; }
     .src-link { color:inherit; text-decoration:none; margin-right:14px; }
     .pulse { -webkit-animation:pulse 2s ease-in-out infinite; animation:pulse 2s ease-in-out infinite; }
@@ -443,6 +447,8 @@ function loadWeather() {
 }
 
 // ── ПОВІТРЯНА ТРИВОГА ──────────────────────────────────────────
+var LEVEL_NAME = { red: 'ЧЕРВОНА', yellow: 'ЖОВТА' };   // жовта — дрони, червона — ракети/балістика
+var LEVEL_HINT = { red: 'В УКРИТТЯ', yellow: 'ДРОНИ' };
 function shortRegion(r) { return String(r || '').replace(' область', ' обл.').replace(' район', ' р-н').toUpperCase(); }
 function loadAlerts() {
   get('api/alerts', function (err, d) {
@@ -460,10 +466,13 @@ function loadAlerts() {
     // джерело даних (для NEPTUN — обов'язкове видиме посилання)
     $('alert-src').innerHTML = d.source === 'neptun.in.ua' ? 'ТРИВОГИ: NEPTUN.IN.UA' : '';
     if (d.active) {
-      chip.className = 'inv pulse'; chip.innerHTML = '&#9888; ТРИВОГА &#183; ' + place;
+      chip.className = (d.level ? 'lv-' + d.level : 'inv') + ' pulse';
+      chip.innerHTML = '&#9888; ' + (LEVEL_NAME[d.level] || 'ТРИВОГА') + ' &#183; ' + place;
     } else if (d.partial && d.partial.length) {
-      var near = []; for (var i = 0; i < d.partial.length; i++) near.push(shortRegion(d.partial[i]));
-      chip.className = 'on'; chip.innerHTML = '&#9888; ТРИВОГА ПОРУЧ: ' + esc(near.join(', '));
+      var near = [], list = d.near || [], i;
+      if (list.length) for (i = 0; i < list.length; i++) near.push((list[i].level ? '<span class="lv-dot-' + list[i].level + '">&#9679;</span> ' : '') + esc(shortRegion(list[i].name)));
+      else for (i = 0; i < d.partial.length; i++) near.push(esc(shortRegion(d.partial[i])));
+      chip.className = 'on'; chip.innerHTML = 'ТРИВОГА ПОРУЧ: ' + near.join(', ');
     } else {
       chip.className = 'dim'; chip.innerHTML = '&#9675; ТРИВОГИ НЕМАЄ &#183; ' + place;
     }
@@ -479,9 +488,15 @@ function renderAlertTimer() {
   setClass($('header'), 'hide', vis); // банер стає на місце заголовка: прогноз і решта лишаються
   if (vis !== state.bannerVis) { state.bannerVis = vis; renderAgenda(); } // місце під події змінилось
   setClass(banner, 'pulse', !!active);
+  var lv = active && a.level;
+  setClass(banner, 'inv', !lv);
+  setClass(banner, 'lv-red', lv === 'red');
+  setClass(banner, 'lv-yellow', lv === 'yellow');
   if (active) {
-    $('ab-title').innerHTML = '<span class="t-long">ПОВІТРЯНА </span>ТРИВОГА';
-    $('ab-sub').textContent = shortRegion(a.place || a.region) + (a.sinceText ? ' · З ' + a.sinceText : '');
+    $('ab-title').innerHTML = lv ? LEVEL_NAME[lv] + '<span class="t-long"> ТРИВОГА</span>' : '<span class="t-long">ПОВІТРЯНА </span>ТРИВОГА';
+    // з рівнем: «В УКРИТТЯ · РАЙОН»; тривалість і так видно на таймері
+    $('ab-sub').textContent = lv ? LEVEL_HINT[lv] + ' · ' + shortRegion(a.place || a.region)
+      : shortRegion(a.place || a.region) + (a.sinceText ? ' · З ' + a.sinceText : '');
     if (a.since) {
       var sec = Math.max(0, Math.floor((Date.now() + state.serverSkew - a.since) / 1000));
       var hh = Math.floor(sec / 3600), mm = Math.floor(sec / 60) % 60, ss = sec % 60;
