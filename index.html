@@ -778,6 +778,14 @@ function loadPanel() {
     }
     if (err || !d) { if (!state.homeMode) $('agenda').innerHTML = '<div class="msg dim">НЕМАЄ ДАНИХ ПРО ДІМ_</div>'; return; }
     state.homeMode = true;
+    // заряд за напругою «стрибає» від навантаження — згладжуємо (ковзне середнє, ≈3–4 хв)
+    var e = d.energy;
+    if (e && e.socBy && e.soc !== null) {
+      var fresh = state.socAt && Date.now() - state.socAt < 10 * 60000;
+      state.socS = fresh && Math.abs(e.soc - state.socS) < 30 ? state.socS * 0.6 + e.soc * 0.4 : e.soc;
+      state.socAt = Date.now();
+      e.soc = Math.round(state.socS);
+    }
     state.home = d;
     if (d.boiler && d.boiler.server) state.boiler = d.boiler; // облік на сервері — спільний для всіх пристроїв
     else if (d.heat && d.heat.length) boilerTrack(d.heat);

@@ -4,6 +4,7 @@
 //   /api/home?secret=...&debug=1  — усі сирі показники (щоб підібрати назви полів)
 var cfg = require('../lib/config');
 var dess = require('../lib/dessmonitor');
+var soc = require('../lib/soc');
 var poer = require('../lib/poer');
 var runtime = require('../lib/runtime');
 var tuyahome = require('../lib/tuyahome');
@@ -87,6 +88,12 @@ module.exports = async function handler(req, res) {
 
   if (hasDess) jobs.push(dess.read(dOpt).then(function (r) {
     var e = r.data, wh = parseFloat(env('BATTERY_WH', '0')), reserve = parseFloat(env('BATTERY_RESERVE', '10'));
+    // відсоток заряду: за кривою типу АКБ (BATTERY_SOC), або як каже інвертор (BATTERY_SOC=inverter)
+    var socType = env('BATTERY_SOC', 'lifepo4').toLowerCase();
+    if (socType !== 'inverter' && e.battV) {
+      var v = soc.fromVoltage(e.battV, e.battA, socType, parseFloat(env('BATTERY_R', '0.005')));
+      if (v !== null) { e.socInverter = e.socEstimated ? null : e.soc; e.soc = v; e.socEstimated = false; e.socBy = socType; }
+    }
     if (wh > 0 && e.soc !== null && e.load > 20 && (e.gridOn === false || e.battA < 0)) {
       e.runtimeH = r1(Math.max(0, e.soc - reserve) / 100 * wh / e.load);
     }
