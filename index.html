@@ -62,6 +62,10 @@
     .portrait #alert-banner .ab-sub { font-size:16px; letter-spacing:0.06em; }
     .src-link { color:inherit; text-decoration:none; margin-right:14px; }
     .pulse { -webkit-animation:pulse 2s ease-in-out infinite; animation:pulse 2s ease-in-out infinite; }
+    /* ціль ближче THREAT_RADIUS_KM — банер часто блимає */
+    .danger { -webkit-animation:danger 0.9s steps(1,end) infinite; animation:danger 0.9s steps(1,end) infinite; }
+    @-webkit-keyframes danger { 0%{opacity:1} 60%{opacity:0.25} }
+    @keyframes danger { 0%{opacity:1} 60%{opacity:0.25} }
     @-webkit-keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.55} }
     @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.55} }
 
@@ -455,7 +459,7 @@ function applyNight(now) {
   now = now || new Date();
   var night = state.nightForced !== null ? state.nightForced : isNightHour(now.getHours());
   if (Date.now() < state.wakeUntil) night = false;
-  if (state.alert && state.alert.active) night = false;     // під час тривоги — завжди яскраво
+  if (state.alert && (state.alert.active || (threatsOf(state.alert) && state.alert.threats.danger))) night = false; // під час тривоги чи загрози поруч — завжди яскраво
   setClass(document.body, 'is-night', night);
   setClass($('btn-night'), 'act', night);
 }
@@ -962,6 +966,14 @@ function loadWeather() {
 var LEVEL_NAME = { red: 'ЧЕРВОНА', yellow: 'ЖОВТА' };   // жовта — дрони, червона — ракети/балістика
 var LEVEL_HINT = { red: 'В УКРИТТЯ', yellow: 'ДРОНИ' };
 function shortRegion(r) { return String(r || '').replace(' область', ' обл.').replace(' район', ' р-н').toUpperCase(); }
+// ціль у небі коротко: «БпЛА ×2 12 КМ ПН-СХ · КУРСОМ НА НАС» або «БпЛА КУРСОМ НА МИРГОРОД»
+function threatText(t) {
+  var s = t.label + (t.count > 1 ? ' &#215;' + t.count : '');
+  if (t.dest && t.place) s += ' КУРСОМ НА ' + esc(String(t.place).toUpperCase());
+  else s += ' ' + (t.approx ? '~' : '') + t.km + ' КМ ' + t.dir + (t.toward ? ' &#183; КУРСОМ НА НАС' : '');
+  return s;
+}
+function threatsOf(d) { return d && d.threats && d.threats.list ? d.threats : null; }
 function loadAlerts() {
   get('api/alerts', function (err, d) {
     var chip = $('alert-chip');
@@ -977,9 +989,13 @@ function loadAlerts() {
     var place = shortRegion(d.place || d.region);
     // джерело даних (для NEPTUN — обов'язкове видиме посилання)
     $('alert-src').innerHTML = d.source === 'neptun.in.ua' ? 'ТРИВОГИ: NEPTUN.IN.UA' : '';
+    var th = threatsOf(d), t0 = th && th.list[0];
     if (d.active) {
       chip.className = (d.level ? 'lv-' + d.level : 'inv') + ' pulse';
       chip.innerHTML = '&#9888; ' + (LEVEL_NAME[d.level] || 'ТРИВОГА') + ' &#183; ' + place;
+    } else if (t0) { // офіційної тривоги немає, але ціль у межах THREAT_WATCH_KM
+      chip.className = 'on';
+      chip.innerHTML = '&#9888; ' + threatText(t0);
     } else if (d.partial && d.partial.length) {
       var near = [], list = d.near || [], i;
       if (list.length) for (i = 0; i < list.length; i++) near.push((list[i].level ? '<span class="lv-dot-' + list[i].level + '">&#9679;</span> ' : '') + esc(shortRegion(list[i].name)));
@@ -990,26 +1006,34 @@ function loadAlerts() {
     }
     applyNight();
     renderAlertTimer();
+    // поки поруч є цілі — оновлювати частіше
+    clearTimeout(state.alertFast);
+    if (t0) state.alertFast = setTimeout(loadAlerts, 15000);
   });
 }
 function renderAlertTimer() {
-  var a = state.alert, banner = $('alert-banner');
-  var active = a && a.active, allClear = !active && Date.now() < state.allClearUntil;
-  var vis = !!(active || allClear);
+  var a = state.alert, banner = $('alert-banner'), th = threatsOf(a), danger = !!(th && th.danger);
+  var active = a && a.active, allClear = !active && !danger && Date.now() < state.allClearUntil;
+  var vis = !!(active || allClear || danger);
   setClass(banner, 'hide', !vis);
   setClass($('header'), 'hide', vis); // банер стає на місце заголовка: прогноз і решта лишаються
   if (vis !== state.bannerVis) { state.bannerVis = vis; renderAgenda(); } // місце під події змінилось
-  setClass(banner, 'pulse', !!active);
-  var lv = active && a.level;
+  setClass(banner, 'pulse', !!active && !danger);
+  setClass(banner, 'danger', danger);
+  // без офіційної тривоги колір банера — за типом цілі: ракети/балістика/КАБ — червоний, дрони — жовтий
+  var lv = active ? a.level : danger ? (/missile|ballistic|kab/.test(th.list[0].type) ? 'red' : 'yellow') : null;
   setClass(banner, 'inv', !lv);
   setClass(banner, 'lv-red', lv === 'red');
   setClass(banner, 'lv-yellow', lv === 'yellow');
-  if (active) {
-    $('ab-title').innerHTML = lv ? LEVEL_NAME[lv] + '<span class="t-long"> ТРИВОГА</span>' : '<span class="t-long">ПОВІТРЯНА </span>ТРИВОГА';
-    // з рівнем: «В УКРИТТЯ · РАЙОН»; тривалість і так видно на таймері
-    $('ab-sub').textContent = lv ? LEVEL_HINT[lv] + ' · ' + shortRegion(a.place || a.region)
+  if (active || danger) {
+    if (active) $('ab-title').innerHTML = lv ? LEVEL_NAME[lv] + '<span class="t-long"> ТРИВОГА</span>' : '<span class="t-long">ПОВІТРЯНА </span>ТРИВОГА';
+    else $('ab-title').innerHTML = 'НЕБЕЗПЕКА';
+    // з рівнем: «В УКРИТТЯ · РАЙОН»; тривалість і так видно на таймері.
+    // Якщо є ціль у межах THREAT_WATCH_KM — замість цього найближча ціль: «БпЛА 12 КМ ПН-СХ · КУРСОМ НА НАС»
+    if (th && th.list.length) $('ab-sub').innerHTML = threatText(th.list[0]) + (th.close > 1 ? ' &#183; ЩЕ ' + (th.close - 1) + ' ПОРУЧ' : '');
+    else $('ab-sub').textContent = lv ? LEVEL_HINT[lv] + ' · ' + shortRegion(a.place || a.region)
       : shortRegion(a.place || a.region) + (a.sinceText ? ' · З ' + a.sinceText : '');
-    if (a.since) {
+    if (active && a.since) {
       var sec = Math.max(0, Math.floor((Date.now() + state.serverSkew - a.since) / 1000));
       var hh = Math.floor(sec / 3600), mm = Math.floor(sec / 60) % 60, ss = sec % 60;
       $('ab-timer').textContent = (hh ? hh + ':' : '') + pad(mm) + ':' + pad(ss);
