@@ -8,8 +8,12 @@ var cache = { at: 0, data: null };
 
 function env(n, d) { var v = process.env[n]; return v === undefined || v === '' ? d : v; }
 
+// Канали за замовчуванням (якщо TG_CHANNELS не задано). Які з них показувати і в якому порядку —
+// вибирається на самому iPad (кнопка «НОВИНИ» → список каналів).
+var DEFAULT = 'mirgorodlive, NovynaUKR, truexanewsua, TarasOdessa, ASupersharij';
+
 function channels() {
-  return env('TG_CHANNELS', '').split(/[,\s]+/).map(function (s) {
+  return env('TG_CHANNELS', DEFAULT).split(/[,\s]+/).map(function (s) {
     return s.trim().replace(/^https?:\/\//, '').replace(/^(t|telegram)\.me\/(s\/)?/, '').replace(/^@/, '').replace(/[/?#].*$/, '');
   }).filter(function (s) { return /^[A-Za-z0-9_]{3,64}$/.test(s); });
 }
@@ -62,20 +66,25 @@ async function readChannel(name, max) {
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   var list = channels();
-  if (!list.length) return res.status(200).json({ configured: false, items: [] });
+  if (!list.length) return res.status(200).json({ configured: false, items: [], channels: [] });
   if (cache.data && Date.now() - cache.at < TTL) return res.status(200).json(cache.data);
 
   var hours = parseFloat(env('TG_NEWS_HOURS', '12')), per = parseInt(env('TG_NEWS_PER', '5'), 10);
-  var maxItems = parseInt(env('TG_NEWS_MAX', '20'), 10), maxLen = parseInt(env('TG_NEWS_LEN', '220'), 10);
-  var since = Date.now() - hours * 3600000, errors = [], items = [];
+  var maxLen = parseInt(env('TG_NEWS_LEN', '220'), 10);
+  var since = Date.now() - hours * 3600000, errors = [], items = [], meta = {};
   await Promise.all(list.map(function (name) {
     return readChannel(name, maxLen).then(function (posts) {
-      posts = posts.filter(function (p) { return p.t >= since; }).sort(function (a, b) { return b.t - a.t; });
-      items = items.concat(posts.slice(0, per));
-    }).catch(function (err) { errors.push(err.message); });
+      if (posts.length) meta[name] = posts[0].title;
+      posts = posts.filter(function (p) { return p.t >= since; }).sort(function (a, b) { return b.t - a.t; }).slice(0, per);
+      items = items.concat(posts);
+    }).catch(function (err) { errors.push(err.message); meta[name] = meta[name] || null; });
   }));
   items.sort(function (a, b) { return b.t - a.t; });
-  var data = { configured: true, items: items.slice(0, maxItems), errors: errors, at: Date.now() };
+  // список каналів у порядку з налаштувань — для екрана вибору на iPad
+  var chans = list.map(function (name) {
+    return { ch: name, title: meta[name] || name, n: items.filter(function (i) { return i.ch === name; }).length };
+  });
+  var data = { configured: true, items: items, channels: chans, errors: errors, at: Date.now() };
   if (items.length || !cache.data) cache = { at: Date.now(), data: data };
   res.status(200).json(data);
 };
