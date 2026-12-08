@@ -658,7 +658,8 @@ function renderHome() {
     // термостати POER: стан котла і температура в кімнаті
     for (i = 0; i < heat.length; i++) {
       var t = heat[i], st;
-      if (t.error || t.online === false) st = '<span class="dim">' + (t.error ? 'НЕМАЄ ДАНИХ' : 'НЕ НА ЗВʼЯЗКУ') + '</span>';
+      if (t.error || t.online === false) st = '<span class="dim">' + (!t.error ? 'НЕ НА ЗВʼЯЗКУ' : t.why === 'key' ? 'КЛЮЧ НЕ ПРИЙНЯТО'
+        : t.why === 'empty' ? 'НЕМАЄ ПРИСТРОЇВ' : 'НЕМАЄ ДАНИХ') + '</span>';
       else {
         st = t.heating ? '<span class="en-chip inv">ГРІЄ</span>'
           : '<span class="en-chip hm-idle">' + (t.mode === 'off' ? 'ВИМК' : t.mode === 'eco' ? 'ЕКО' : 'НЕ ГРІЄ') + '</span>';

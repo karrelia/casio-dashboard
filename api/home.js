@@ -86,7 +86,7 @@ module.exports = async function handler(req, res) {
   if (hasPoer) jobs.push(poer.read(poerKey).then(function (r) {
     out.heat = r.devices;
     if (debug) raw.poer = r.raw;
-  }).catch(function (err) { out.errors.push(err.message); out.heat = [{ name: '', error: true }]; }));
+  }).catch(function (err) { out.errors.push(err.message); out.heat = [{ name: '', error: true, why: err.code || '' }]; }));
 
   if (hasTuya) devices.forEach(function (d) {
     jobs.push(tuya.status(tOpt, d.id).then(function (st) {
