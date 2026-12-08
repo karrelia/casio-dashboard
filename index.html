@@ -264,9 +264,10 @@
     <div class="rd-grid" id="rd-grid"></div>
     <div class="row">
       <button class="mode-btn rd-ctl" id="rd-stop" onclick="radioStop()">&#9632; СТОП</button>
+      <button class="mode-btn rd-ctl" onclick="radioBeep()">&#9835; ТЕСТ ЗВУКУ</button>
       <button class="mode-btn rd-ctl" onclick="closeRadio()">ЗАКРИТИ</button>
     </div>
-    <div class="rd-note lbl">ГУЧНІСТЬ — КНОПКАМИ НА iPAD</div>
+    <div class="rd-note lbl">ГУЧНІСТЬ — КНОПКАМИ НА iPAD, ПОКИ ГРАЄ РАДІО</div>
   </div>
 
   <div id="pass-overlay" class="col hide">
@@ -420,6 +421,7 @@ function radioEl() {
   if (radio.el) return radio.el;
   var a = document.createElement('audio');
   a.preload = 'none';
+  a.muted = false; a.volume = 1;
   a.addEventListener('playing', function () { radio.tries = 0; radio.still = 0; radioMsg('ГРАЄ'); }, false);
   a.addEventListener('waiting', function () { if (radio.want) radioMsg('БУФЕРИЗАЦІЯ_'); }, false);
   a.addEventListener('error', function () { radioFail(); }, false);
@@ -427,6 +429,7 @@ function radioEl() {
   document.body.appendChild(a);
   radio.el = a;
   setInterval(radioWatch, 10000);
+  setInterval(radioTick, 1000);
   return a;
 }
 function radioStart() {
@@ -446,6 +449,32 @@ function radioFail() {
   radioMsg('ПЕРЕПІДКЛЮЧЕННЯ_');
   clearTimeout(radio.timer);
   radio.timer = setTimeout(radioStart, 3000 * radio.tries);
+}
+// Лічильник «ГРАЄ 0:42» з currentTime: якщо цифри біжать — потік справді декодується,
+// і тиша означає налаштування звуку на iPad, а не проблему станції.
+function radioTick() {
+  if (!radio.want || radio.msg !== 'ГРАЄ' || hasClass($('radio-overlay'), 'hide')) return;
+  var t = Math.floor(radio.el.currentTime || 0);
+  $('rd-status').innerHTML = esc(RADIO[radio.idx][0] + ' · ГРАЄ ' + Math.floor(t / 60) + ':' + pad(t % 60));
+}
+// Тестовий сигнал (WAV, згенерований тут же): чути — динамік працює; не чути — гучність/вивід iPad.
+var beepURI = '';
+function u32(v) { return String.fromCharCode(v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >> 24) & 255); }
+function u16(v) { return String.fromCharCode(v & 255, (v >> 8) & 255); }
+function radioBeep() {
+  if (!beepURI) {
+    var rate = 22050, n = Math.floor(rate * 0.7), i, b = '';
+    b = 'RIFF' + u32(36 + n * 2) + 'WAVEfmt ' + u32(16) + u16(1) + u16(1) + u32(rate) + u32(rate * 2) + u16(2) + u16(16) + 'data' + u32(n * 2);
+    for (i = 0; i < n; i++) {
+      var env = Math.min(1, i / 400, (n - i) / 400);
+      var v = Math.round(Math.sin(2 * Math.PI * 880 * i / rate) * 12000 * env);
+      b += u16(v < 0 ? v + 65536 : v);
+    }
+    beepURI = 'data:audio/wav;base64,' + btoa(b);
+  }
+  var a = new Audio(beepURI);
+  var p = a.play();
+  if (p && p['catch']) p['catch'](function () {});
 }
 function radioWatch() {
   if (!radio.want || !radio.el) return;
