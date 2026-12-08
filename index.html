@@ -724,7 +724,7 @@ function renderHome() {
       if (kwh === null || kwh === undefined) { kwh = state.meterKwh; est = true; }
       if (kwh !== null && kwh !== undefined) {
         html += '<div class="en-row row"><span class="en-k lbl">СЬОГОДНІ</span><span class="en-v on">' + (est ? '&#8776; ' : '') +
-          (kwh < 10 ? kwh.toFixed(2) : kwh.toFixed(1)) + ' <small>кВт&#183;год</small></span></div>';
+          (kwh < 10 ? kwh.toFixed(2) : kwh.toFixed(1)) + ' <small>кВт год</small></span></div>';
       }
     }
     if (e.runtimeH !== undefined) {
