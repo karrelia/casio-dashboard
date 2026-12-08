@@ -3,6 +3,7 @@
 //   /api/home?secret=...          — дані для екрана
 //   /api/home?secret=...&debug=1  — усі сирі показники (щоб підібрати назви полів)
 var cfg = require('../lib/config');
+var tz = require('../lib/tz');
 var dess = require('../lib/dessmonitor');
 var tuya = require('../lib/tuya');
 var poer = require('../lib/poer');
@@ -42,6 +43,7 @@ function tuyaWhy(code) {
   if (code === 28841002) return 'API НЕ ПІДКЛЮЧЕНО';
   return '';
 }
+function dayStr(zone) { return tz.dateStr(Date.now(), zone).replace(/-/g, ''); } // YYYYMMDD у поясі дашборда
 function r1(x) { return Math.round(x * 10) / 10; }
 function first(st, codes) { for (var i = 0; i < codes.length; i++) if (st[codes[i]] !== undefined) return st[codes[i]]; return null; }
 
@@ -81,7 +83,7 @@ module.exports = async function handler(req, res) {
   var debug = q.debug === '1';
   if (!debug && cache.data && Date.now() - cache.at < TTL) return res.status(200).json(cache.data);
 
-  var out = { configured: true, hasEnergy: hasDess, energy: null, heat: [], home: [], errors: [], at: Date.now() }, raw = {};
+  var out = { configured: true, hasEnergy: hasDess, energy: null, heat: [], home: [], meter: null, errors: [], at: Date.now() }, raw = {};
   var jobs = [];
 
   if (hasDess) jobs.push(dess.read(dOpt).then(function (r) {
@@ -101,8 +103,18 @@ module.exports = async function handler(req, res) {
 
   if (hasTuya) devices.forEach(function (d) {
     jobs.push(tuya.status(tOpt, d.id).then(function (st) {
-      out.home.push({ id: d.id, name: d.name, parts: describe(st) });
       if (debug) { (raw.tuya = raw.tuya || {})[d.name] = st; raw.tuyaEndpoint = tuya.endpoint(); }
+      var v = first(st, ['cur_voltage', 'voltage']), p = first(st, ['cur_power', 'power']);
+      if (!out.meter && v && v.value >= 90 && p && typeof p.value === 'number') {
+        // лічильник мережі 220 В — показуємо в блоці енергії (потужність і спожито за сьогодні)
+        out.meter = { id: d.id, name: d.name, power: Math.round(p.value), voltage: r1(v.value), today: null };
+        if (!st.add_ele) return;
+        return tuya.dayTotal(tOpt, d.id, 'add_ele', dayStr(cfg.TZ)).then(function (kwh) {
+          out.meter.today = kwh;
+          if (debug) raw.meterDay = tuya.dayRaw(d.id);
+        }, function (err) { out.meter.todayErr = err.message; });
+      }
+      out.home.push({ id: d.id, name: d.name, parts: describe(st) });
     }).catch(function (err) {
       out.home.push({ id: d.id, name: d.name, parts: [], error: true, code: err.code || '', why: tuyaWhy(err.code) });
       out.errors.push(d.name + ': ' + err.message);
