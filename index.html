@@ -82,12 +82,13 @@
 
     .now-box { width:400px; padding:10px 22px 8px; }
     .p-label { font-size:14px; letter-spacing:0.22em; padding-bottom:6px; margin-bottom:8px; border-bottom-width:1px; white-space:nowrap; overflow:hidden; }
-    .now-main { margin-top:4px; }
-    .now-main svg { margin-right:14px; }
-    #now-temp .seg { font-size:80px; }
-    .deg { font-size:26px; -webkit-align-self:flex-start; align-self:flex-start; margin-left:6px; }
-    .now-desc { margin-top:4px; font-size:27px; font-weight:600; letter-spacing:0.08em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .now-meta { margin-top:4px; font-size:20px; line-height:1.45; letter-spacing:0.03em; white-space:nowrap; }
+    .now-main { margin-top:0; }
+    .now-main svg { margin-right:40px; -webkit-flex-shrink:0; flex-shrink:0; }
+    .now-main.t3 svg { margin-right:10px; } /* «-12»: три знаки — менший відступ, щоб влізло */
+    #now-temp .seg { font-size:96px; } /* як заряд АКБ і температура в кімнаті */
+    .deg { font-size:34px; -webkit-align-self:flex-start; align-self:flex-start; margin-left:6px; }
+    .now-desc { margin-top:0; font-size:27px; font-weight:600; letter-spacing:0.08em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .now-meta { margin-top:2px; font-size:20px; line-height:1.36; letter-spacing:0.03em; white-space:nowrap; }
     .now-meta b { font-weight:600; }
 
     /* ── ПРОГНОЗ ── */
@@ -433,7 +434,7 @@ function loadWeather() {
     var n = d.now;
     $('now-label').innerHTML = '&#9650; ПОГОДА &#183; ' + esc(d.place) + ' &#183; ' + esc(d.updated);
     $('now-body').innerHTML = '<div class="now-wrap"><div class="now-l">' +
-      '<div class="now-main row">' + icon(n.code, n.day, 64) +
+      '<div class="now-main row' + (String(n.t).length > 2 ? ' t3' : '') + '">' + icon(n.code, n.day, 64) +
         '<span id="now-temp" class="glow">' + segNum(n.t) + '</span><span class="deg dim">&#176;C</span></div>' +
       '<div class="now-desc on">' + esc(WMO[n.code] || '—') + '</div></div>' +
       '<div class="now-meta lbl">' +
