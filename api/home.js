@@ -31,6 +31,17 @@ function tuyaDevices() { // "id1=СПАЛЬНЯ, id2=ЛІЧИЛЬНИК"
 }
 
 var UNITS = { V: 'В', A: 'А', mA: 'мА', W: 'Вт', kW: 'кВт', kWh: 'кВт·год', '℃': '°' };
+// Коротка причина помилки Tuya для екрана (коди з документації Tuya OpenAPI)
+function tuyaWhy(code) {
+  code = +code;
+  if (code === 1004) return 'НЕВІРНИЙ SECRET';
+  if (code === 2009 || code === 1005) return 'НЕВІРНИЙ ACCESS ID';
+  if (code === 1106 || code === 1114) return 'НЕМАЄ ДОСТУПУ';
+  if (code === 2017 || code === 1007) return 'ІНШИЙ ДАТА-ЦЕНТР';
+  if (code === 28841105 || code === 28841101) return 'ПРОДОВЖІТЬ IOT CORE';
+  if (code === 28841002) return 'API НЕ ПІДКЛЮЧЕНО';
+  return '';
+}
 function r1(x) { return Math.round(x * 10) / 10; }
 function first(st, codes) { for (var i = 0; i < codes.length; i++) if (st[codes[i]] !== undefined) return st[codes[i]]; return null; }
 
@@ -92,7 +103,10 @@ module.exports = async function handler(req, res) {
     jobs.push(tuya.status(tOpt, d.id).then(function (st) {
       out.home.push({ id: d.id, name: d.name, parts: describe(st) });
       if (debug) (raw.tuya = raw.tuya || {})[d.name] = st;
-    }).catch(function (err) { out.home.push({ id: d.id, name: d.name, parts: [], error: true }); out.errors.push(d.name + ': ' + err.message); }));
+    }).catch(function (err) {
+      out.home.push({ id: d.id, name: d.name, parts: [], error: true, code: err.code || '', why: tuyaWhy(err.code) });
+      out.errors.push(d.name + ': ' + err.message);
+    }));
   });
 
   await Promise.all(jobs);
