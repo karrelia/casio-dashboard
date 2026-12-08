@@ -332,7 +332,8 @@ var NIGHT_TO   = 7;        // ... до 07:00 (дотик до екрана — �
 var RELOAD_AT  = '04:05';  // щоденне перезавантаження сторінки (звільняє пам'ять Safari)
 var ALLCLEAR_MIN = 10;     // скільки хвилин показувати «ВІДБІЙ ТРИВОГИ»
 var NEWS_SPEED   = 240;    // швидкість біжучого рядка новин, пікселів за секунду
-var NEWS_UP_CPS  = 7;      // режим «титри»: швидкість читання, знаків за секунду (скільки стоїть кожен рядок)
+var NEWS_UP_FONT = 60;     // режим «титри»: розмір шрифту, px (60 — у сегменті видно 2 рядки; 96 — як заряд АКБ, 1 рядок)
+var NEWS_UP_CPS  = 10;     // режим «титри»: швидкість читання, знаків за секунду (скільки стоїть кожен рядок)
 var NEWS_UP_MOVE = 0.6;    // режим «титри»: за скільки секунд рядок виїжджає вгору
 // Радіостанції: [назва, коротко для заголовка, адреса потоку]. Потоки http:// — навмисно:
 // старий iOS 9 не довіряє частині нових HTTPS-сертифікатів, а звук по http Safari пропускає.
@@ -790,6 +791,7 @@ function newsStop() {
   r.style.webkitAnimation = r.style.animation = 'none';
   r.style.webkitTransition = r.style.transition = 'none';
   setClass(r, 'tk-up', false);
+  r.style.fontSize = r.style.lineHeight = '';
 }
 // як показувати новини: 'up' — титри знизу вгору (типово), 'left' — біжучий рядок справа наліво
 function newsMode() { return news.cfg.mode === 'left' ? 'left' : 'up'; }
@@ -807,9 +809,13 @@ function newsY(r, y, anim) {
 // титри: текст на всю ширину, рядок за рядком виїжджає знизу, стоїть, поки читаєш, і йде вгору
 function newsUp(text) {
   var r = $('tk-run'), vh = $('tk-view').offsetHeight;
+  var lh = Math.round(NEWS_UP_FONT * 1.1), slots = Math.max(1, Math.floor(vh / lh));
   setClass(r, 'tk-up', true);
+  r.style.fontSize = NEWS_UP_FONT + 'px';
+  r.style.lineHeight = lh + 'px';
   r.innerHTML = esc(text);
-  var lh = 128, n = Math.max(1, Math.round(r.offsetHeight / lh)), top = Math.max(0, Math.round((vh - lh) / 2)), k = 0;
+  // новий рядок зʼявляється в нижньому «слоті», попередні піднімаються вище
+  var n = Math.max(1, Math.round(r.offsetHeight / lh)), top = Math.max(0, Math.round((vh - slots * lh) / 2)) + (slots - 1) * lh, k = 0;
   var hold = Math.max(1.6, text.length / n / NEWS_UP_CPS);
   newsY(r, vh, false);
   void r.offsetWidth; // зафіксувати початкове положення перед анімацією
