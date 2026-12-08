@@ -110,7 +110,7 @@ module.exports = async function handler(req, res) {
   if (hasTuya) jobs.push(tuyahome.read(tOpt, devices, cfg.TZ, describe, tuyaWhy, debug).then(function (t) {
     out.home = t.home; out.meter = t.meter;
     out.errors = out.errors.concat(t.errors || []);
-    if (debug) { raw.tuya = t.raw; raw.tuyaEndpoint = t.endpoint; raw.meterDay = t.dayStat; raw.tuyaAt = new Date(t.at).toISOString(); }
+    if (debug) { raw.tuya = t.raw; raw.tuyaEndpoint = t.endpoint; raw.meterDay = t.dayStat; raw.meterRun = t.mrun; raw.tuyaAt = new Date(t.at).toISOString(); }
   }).catch(function (err) { out.errors.push('Smart Life: ' + err.message); }));
 
   await Promise.all(jobs);
