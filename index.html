@@ -744,8 +744,8 @@ function renderHome() {
     d.home = d.home || [];
     for (i = 0; i < d.home.length; i++) {
       var h = d.home[i];
-      html += '<div class="hm-row"><div class="hm-name lbl up">' + esc(h.name) + '</div>' +
-        '<div class="hm-val ' + (h.error ? 'dim' : 'on') + '">' + (h.error ? 'НЕМАЄ ДАНИХ' : esc(h.parts.join(' · ') || '—')) + '</div></div>';
+      html += '<div class="hm-row"><div class="hm-name lbl up">' + esc(h.name) + (h.error && h.code ? ' &#183; TUYA ' + esc(h.code) : '') + '</div>' +
+        '<div class="hm-val ' + (h.error ? 'dim' : 'on') + '">' + (h.error ? esc(h.why || 'НЕМАЄ ДАНИХ') : esc(h.parts.join(' · ') || '—')) + '</div></div>';
     }
     html += '</div>';
   }
