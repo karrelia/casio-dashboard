@@ -44,8 +44,7 @@
 
     /* ── ЗАГОЛОВОК ── */
     .header { height:52px; padding:0 14px 0 20px; border-bottom-width:1px; position:relative; }
-    .brand { font-size:17px; letter-spacing:0.16em; white-space:nowrap; }
-    #alert-chip { font-size:17px; letter-spacing:0.08em; padding:5px 12px; margin:0 12px; border-radius:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center; }
+    #alert-chip { font-size:21px; letter-spacing:0.06em; padding:4px 12px; margin:0 12px 0 0; border-radius:2px; max-width:100%; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center; }
     .mode-btn { font-family:'Plex','Courier New',monospace; font-size:12px; letter-spacing:0.12em; background:none;
       border-width:1px; border-style:solid; border-radius:2px; padding:7px 9px; margin-left:6px; cursor:pointer; outline:none; }
 
@@ -151,7 +150,7 @@
     .th-tgt { margin-left:auto; padding-left:10px; font-size:26px; line-height:1; letter-spacing:0.02em; white-space:nowrap; }
     .th-hum { line-height:1; }
     .th-hum .lbl { font-size:12px; letter-spacing:0.12em; }
-    .th-hum .on { font-size:26px; letter-spacing:0.02em; margin-top:3px; }
+    .th-hum .on { font-size:34px; letter-spacing:0; margin-top:2px; }
     .th-side { margin-left:8px; -webkit-align-self:stretch; align-self:stretch; -webkit-justify-content:space-between; justify-content:space-between;
       -webkit-align-items:flex-start; align-items:flex-start; white-space:nowrap; }
     .th-side .pc { font-size:34px; line-height:1; }
@@ -167,7 +166,8 @@
     .portrait .clock-box { border-right-width:0; border-bottom-width:1px; padding:20px 0 16px; }
     .portrait .now-box { width:auto; }
     .portrait #clock-real, .portrait #clock-ghost { font-size:156px; }
-    .portrait .brand, .portrait .fc-h4, .portrait .fc-h5 { display:none; }
+    .portrait #alert-chip { font-size:18px; }
+    .portrait .fc-h4, .portrait .fc-h5 { display:none; }
     .portrait #alert-chip { margin-left:0; }
     .portrait .fc-h3, .portrait .fc-d3 { display:none; }
     .portrait .now-wrap { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; }
@@ -211,8 +211,7 @@
   <div class="watch-inner bd"></div>
 
   <div class="header row bd" id="header">
-    <div class="brand lbl" id="brand">&#9679; CASIO &nbsp;&#183;&nbsp; ДІМ</div>
-    <div class="grow row" style="-webkit-justify-content:center;justify-content:center;"><div id="alert-chip" class="dim">ТРИВОГА: ПЕРЕВІРКА_</div></div>
+    <div class="grow row" style="min-width:0;"><div id="alert-chip" class="dim">ТРИВОГА: ПЕРЕВІРКА_</div></div>
     <div class="row">
       <button class="mode-btn" id="btn-radio" onclick="openRadio()">РАДІО</button>
       <button class="mode-btn" id="btn-green" onclick="setTheme('green')">ЗЕЛ</button>
@@ -962,10 +961,6 @@ function renderHome() {
     while (col.lastChild && col.childNodes.length > 1 && col.lastChild.getBoundingClientRect().bottom > limit) col.removeChild(col.lastChild);
   }
 
-  // у заголовку — помітне нагадування, що світла немає
-  var brand = $('brand');
-  if (e && e.gridOn === false) { brand.className = 'brand on'; brand.innerHTML = '&#10005; БЕЗ СВІТЛА ' + hm((Date.now() - state.offSince) / 1000); }
-  else { brand.className = 'brand lbl'; brand.innerHTML = '&#9679; CASIO &nbsp;&#183;&nbsp; ДІМ'; }
 }
 
 // ── СТАРТ ──────────────────────────────────────────────────────
