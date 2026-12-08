@@ -28,7 +28,8 @@ var API = {
   home: require('./api/home'),
   alerts: require('./api/alerts'),
   track: require('./api/track'),
-  news: require('./api/news')
+  news: require('./api/news'),
+  digest: require('./api/digest')
 };
 
 // Лише ці файли віддаються як статика (.env та код сервера — ніколи)
