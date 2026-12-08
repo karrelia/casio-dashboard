@@ -131,6 +131,10 @@
     .en-k { width:104px; -webkit-flex-shrink:0; flex-shrink:0; font-size:15px; letter-spacing:0.12em; }
     .en-v { font-size:30px; line-height:1.15; letter-spacing:0.02em; }
     .en-v small { font-size:22px; }
+    /* 4–5 рядків (лічильник, запас під час відключення) — щільніше, щоб усе вміщалося */
+    .en-rows.many .en-row { margin-bottom:1px; }
+    .en-rows.many .en-v { font-size:26px; line-height:1.08; }
+    .en-rows.many .en-v small { font-size:19px; }
     .en-chip { padding:1px 8px; font-weight:600; letter-spacing:0.06em; }
     .home-col { border-left-width:1px; padding-left:22px; width:36%; }
     .hm-row { margin-bottom:6px; }
@@ -618,6 +622,7 @@ function loadPanel() {
     state.homeMode = true;
     state.home = d;
     if (d.heat && d.heat.length) boilerTrack(d.heat);
+    if (d.meter) meterTrack(d.meter);
     $('panel-label').innerHTML = '&#9632; ЕНЕРГІЯ &#183; ДІМ';
     renderHome();
   });
@@ -655,6 +660,19 @@ function boilerTrack(heat) {
   store('boiler-run', JSON.stringify(b));
   state.boiler = b;
 }
+// Якщо Tuya не віддає добової статистики — рахуємо кВт·год самі: потужність × час між перевірками
+function meterTrack(m) {
+  var now = Date.now(), today = dayKey(now), b = null;
+  try { b = JSON.parse(store('meter-run') || 'null'); } catch (err) { b = null; }
+  if (!b || b.day !== today || typeof b.kwh !== 'number') b = { day: today, kwh: 0, t: 0, p: 0 };
+  var mid = new Date(now); mid.setHours(0, 0, 0, 0);
+  if (b.t && now - b.t <= RUN_GAP && now > b.t && typeof m.power === 'number') {
+    b.kwh += (b.p + m.power) / 2 * (now - Math.max(b.t, mid.getTime())) / 3600000 / 1000;
+  }
+  if (typeof m.power === 'number') { b.t = now; b.p = m.power; }
+  store('meter-run', JSON.stringify(b));
+  state.meterKwh = b.kwh;
+}
 function boilerRun(id) { // рядок «ЗА ДОБУ 3:25 · ВЧОРА 5:10»
   var b = state.boiler;
   if (!b || id === undefined || b.s[String(id)] === undefined) return '';
@@ -687,7 +705,8 @@ function renderHome() {
         '<div class="cells row"><span>' + cells + '</span>' +
         (e.battV ? '<span class="soc-v dim">' + e.battV.toFixed(1) + ' В</span>' : '') + '</div></div>';
     }
-    html += '<div class="en-rows grow col">';
+    html += '<div class="en-rows grow col' + (((e.load !== null && e.load !== undefined) + (e.pv !== null && e.pv !== undefined) +
+      (e.runtimeH !== undefined) + !!d.meter) >= 3 ? ' many' : '') + '">';
     var since = gridOffSince(e.gridOn);
     var grid = e.gridOn === true ? '<span class="on">&#10003; Є</span>' + (e.gridV ? ' <small class="dim">' + Math.round(e.gridV) + ' В</small>' : '')
       : e.gridOn === false ? '<span class="en-chip inv">&#10005; НЕМАЄ</span> <span class="on">' + hm((Date.now() - since) / 1000) + '</span>'
@@ -698,6 +717,15 @@ function renderHome() {
     }
     if (e.pv !== null && e.pv !== undefined) {
       html += '<div class="en-row row"><span class="en-k lbl">СЕС</span><span class="en-v on">' + e.pv + ' Вт</span></div>';
+    }
+    // лічильник Smart Life: спожито за сьогодні (зі статистики Tuya або, якщо її немає, ≈ власний підрахунок)
+    if (d.meter) {
+      var kwh = d.meter.today, est = false;
+      if (kwh === null || kwh === undefined) { kwh = state.meterKwh; est = true; }
+      if (kwh !== null && kwh !== undefined) {
+        html += '<div class="en-row row"><span class="en-k lbl">СЬОГОДНІ</span><span class="en-v on">' + (est ? '&#8776; ' : '') +
+          (kwh < 10 ? kwh.toFixed(2) : kwh.toFixed(1)) + ' <small>кВт год</small></span></div>';
+      }
     }
     if (e.runtimeH !== undefined) {
       var rh = Math.floor(e.runtimeH), rm = Math.round((e.runtimeH - rh) * 60);
