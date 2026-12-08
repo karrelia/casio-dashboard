@@ -3,11 +3,10 @@
 //   /api/home?secret=...          — дані для екрана
 //   /api/home?secret=...&debug=1  — усі сирі показники (щоб підібрати назви полів)
 var cfg = require('../lib/config');
-var tz = require('../lib/tz');
 var dess = require('../lib/dessmonitor');
-var tuya = require('../lib/tuya');
 var poer = require('../lib/poer');
 var runtime = require('../lib/runtime');
+var tuyahome = require('../lib/tuyahome');
 
 var cache = { at: 0, data: null };
 var TTL = 60 * 1000; // хмара SmartESS оновлюється раз на 1–5 хв
@@ -44,7 +43,6 @@ function tuyaWhy(code) {
   if (code === 28841002) return 'API НЕ ПІДКЛЮЧЕНО';
   return '';
 }
-function dayStr(zone) { return tz.dateStr(Date.now(), zone).replace(/-/g, ''); } // YYYYMMDD у поясі дашборда
 function r1(x) { return Math.round(x * 10) / 10; }
 function first(st, codes) { for (var i = 0; i < codes.length; i++) if (st[codes[i]] !== undefined) return st[codes[i]]; return null; }
 
@@ -102,35 +100,24 @@ module.exports = async function handler(req, res) {
     if (debug) raw.poer = r.raw;
   }).catch(function (err) { out.errors.push(err.message); out.heat = [{ name: '', error: true, why: err.code || '' }]; }));
 
-  if (hasTuya) devices.forEach(function (d) {
-    jobs.push(tuya.status(tOpt, d.id).then(function (st) {
-      if (debug) { (raw.tuya = raw.tuya || {})[d.name] = st; raw.tuyaEndpoint = tuya.endpoint(); }
-      var v = first(st, ['cur_voltage', 'voltage']), p = first(st, ['cur_power', 'power']);
-      if (!out.meter && v && v.value >= 90 && p && typeof p.value === 'number') {
-        // лічильник мережі 220 В — показуємо в блоці енергії (потужність і спожито за сьогодні)
-        out.meter = { id: d.id, name: d.name, power: Math.round(p.value), voltage: r1(v.value), today: null };
-        if (!st.add_ele) return;
-        return tuya.dayTotal(tOpt, d.id, 'add_ele', dayStr(cfg.TZ)).then(function (kwh) {
-          out.meter.today = kwh;
-          if (debug) raw.meterDay = tuya.dayRaw(d.id);
-        }, function (err) { out.meter.todayErr = err.message; });
-      }
-      out.home.push({ id: d.id, name: d.name, parts: describe(st) });
-    }).catch(function (err) {
-      out.home.push({ id: d.id, name: d.name, parts: [], error: true, code: err.code || '', why: tuyaWhy(err.code) });
-      out.errors.push(d.name + ': ' + err.message);
-    }));
-  });
+  if (hasTuya) jobs.push(tuyahome.read(tOpt, devices, cfg.TZ, describe, tuyaWhy, debug).then(function (t) {
+    out.home = t.home; out.meter = t.meter;
+    out.errors = out.errors.concat(t.errors || []);
+    if (debug) { raw.tuya = t.raw; raw.tuyaEndpoint = t.endpoint; raw.meterDay = t.dayStat; raw.tuyaAt = new Date(t.at).toISOString(); }
+  }).catch(function (err) { out.errors.push('Smart Life: ' + err.message); }));
 
   await Promise.all(jobs);
   // облік роботи котла на сервері (якщо підключено сховище); інакше рахує сам iPad
   if (out.heat.length) {
-    try { out.boiler = await runtime.track(out.heat, cfg.TZ); } catch (err) { out.errors.push(err.message); }
+    try { out.boiler = await runtime.current(out.heat, cfg.TZ); } catch (err) { out.errors.push(err.message); }
   }
-  // порядок пристроїв — як у TUYA_DEVICES
-  out.home.sort(function (a, b) { return devices.map(function (d) { return d.id; }).indexOf(a.id) - devices.map(function (d) { return d.id; }).indexOf(b.id); });
   if (debug) { out.raw = raw; return res.status(200).json(out); }
   cache = { at: Date.now(), data: out };
   res.status(200).json(out);
 };
 module.exports.describe = describe;
+module.exports.tuyaWhy = tuyaWhy;
+module.exports.tuyaConf = function () {
+  var o = tuyaOpt(), d = tuyaDevices();
+  return o.clientId && o.secret && d.length ? { opt: o, devices: d } : null;
+};

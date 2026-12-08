@@ -104,6 +104,7 @@ sudo systemctl enable --now casio-dashboard
 | `BATTERY_WH`, `BATTERY_RESERVE` | —, 10 | Ємність АКБ у Вт·год і резерв у %: для «ЗАПАС ≈ X ГОД» |
 | `TUYA_CLIENT_ID`, `TUYA_CLIENT_SECRET`, `TUYA_DEVICES` | — | Пристрої Smart Life (див. нижче) |
 | `POER_API_KEY` | — | Ключ PoerSmart: стан котла й температура в кімнатах (див. нижче) |
+| `TUYA_EVERY_MIN` | `5` | Як часто опитувати пристрої Smart Life (ліміт безкоштовного Tuya ≈26 тис. запитів/міс.) |
 | `TRACK_KEY` | — | Ключ для `/api/track` (облік роботи котла на сервері через зовнішній cron) |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | — | Сховище Upstash Redis — Vercel додає сам після підключення |
 
@@ -140,6 +141,11 @@ sudo systemctl enable --now casio-dashboard
    `TUYA_DEVICES=bf12...a1=СПАЛЬНЯ,bf34...b2=ЛІЧИЛЬНИК,bf56...c3=АКБ`.
 
 > Безкоштовний доступ Tuya (IoT Core trial) потрібно періодично продовжувати: **Cloud → Cloud Services → IoT Core → Extend**.
+>
+> Безкоштовний IoT Core дає ≈26 тис. запитів на місяць. Тому пристрої Smart Life опитуються не частіше ніж раз на
+> `TUYA_EVERY_MIN` хвилин (типово 5), а результат зберігається у сховищі (див. «Облік на сервері» нижче) — iPad,
+> телефон і cron беруть готове. 2 пристрої × раз на 5 хв ≈ 18 тис. запитів на місяць; кожен зайвий пристрій у
+> `TUYA_DEVICES` додає ≈ 9 тис.
 > Якщо пристрої раптом стали «НЕМАЄ ДАНИХ», найчастіше причина саме в цьому.
 
 **Котел (термостати POER, застосунок PoerSmart).** У застосунку PoerSmart (версія 3.2.26 або новіша):

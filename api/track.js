@@ -5,6 +5,8 @@ var cfg = require('../lib/config');
 var poer = require('../lib/poer');
 var kv = require('../lib/kv');
 var runtime = require('../lib/runtime');
+var tuyahome = require('../lib/tuyahome');
+var home = require('./home');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -17,6 +19,9 @@ module.exports = async function handler(req, res) {
   try {
     var r = await poer.read(poerKey);
     var b = await runtime.track(r.devices, cfg.TZ);
+    // Smart Life: раз на 5 хв оновлюємо кеш (і серверний підрахунок кВт·год), навіть коли iPad вимкнений
+    var t = home.tuyaConf();
+    if (t) await tuyahome.read(t.opt, t.devices, cfg.TZ, home.describe, home.tuyaWhy).catch(function () {});
     return res.status(200).json({ ok: true, day: b && b.day });
   } catch (e) {
     return res.status(200).json({ ok: false, error: e.message });
