@@ -143,9 +143,13 @@
     .hm-val .en-chip { padding:0 6px; }
     .hm-val { font-size:28px; line-height:1.3; letter-spacing:0.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     /* головний термостат: температура в кімнаті розміром як заряд АКБ */
-    .th-big { margin-bottom:8px; }
-    .th-big .th-main { margin-top:2px; }
+    .th-big { margin-bottom:2px; }
+    .th-big .th-main { margin-top:0; }
     .th-big .seg { font-size:96px; }
+    .th-head { -webkit-align-items:baseline; align-items:baseline; line-height:1; height:30px; }
+    .th-hum { margin-left:auto; padding-left:12px; white-space:nowrap; }
+    .th-hum .lbl { font-size:15px; letter-spacing:0.12em; }
+    .th-hum .on { font-size:26px; letter-spacing:0.02em; }
     .th-side { margin-left:8px; -webkit-align-self:stretch; align-self:stretch; -webkit-justify-content:space-between; justify-content:space-between;
       -webkit-align-items:flex-start; align-items:flex-start; white-space:nowrap; }
     .th-side .pc { font-size:34px; line-height:1; }
@@ -173,7 +177,7 @@
     .portrait .hm-row { width:50%; padding-right:16px; }
     .portrait .hm-val { font-size:26px; }
     .portrait .th-big { width:100%; display:-webkit-flex; display:flex; -webkit-flex-wrap:wrap; flex-wrap:wrap; -webkit-align-items:flex-end; align-items:flex-end; }
-    .portrait .th-big .hm-name { width:100%; }
+    .portrait .th-big .th-head { width:100%; }
     .portrait .th-run { margin:0 0 2px 30px; -webkit-flex:1; flex:1; }
 
     /* ── НІЧНИЙ РЕЖИМ ── */
@@ -913,8 +917,9 @@ function renderHome() {
         var chip = t.heating ? '<span class="en-chip inv">ГРІЄ</span>'
           : '<span class="en-chip hm-idle">' + (t.mode === 'off' ? 'ВИМК' : t.mode === 'eco' ? 'ЕКО' : 'НЕ ГРІЄ') + '</span>';
         var run = boilerRun(t.id);
-        html += '<div class="hm-row th-big"><div class="hm-name lbl up">КОТЕЛ' + (t.name ? ' &#183; ' + esc(t.name) : '') +
-          (t.hum !== null && t.hum !== undefined ? ' &#183; ВОЛ. ' + Math.round(t.hum) + '%' : '') + '</div>' +
+        // заголовок — лише «КОТЕЛ»; вологість у кімнаті праворуч, великими цифрами
+        html += '<div class="hm-row th-big"><div class="th-head row"><span class="hm-name lbl up">КОТЕЛ</span>' +
+          (t.hum !== null && t.hum !== undefined ? '<span class="th-hum"><span class="lbl">ВОЛОГІСТЬ</span> <span class="on">' + Math.round(t.hum) + '%</span></span>' : '') + '</div>' +
           '<div class="th-main row"><span class="glow">' + segNum(t.temp.toFixed(1)) + '</span>' +
           '<span class="th-side col"><span class="pc dim">&#176;C</span>' +
           (t.set !== null && t.set !== undefined && t.mode !== 'off' ? '<span class="th-set dim">&#8594; ' + (Math.round(t.set * 10) / 10) + '&#176;</span>' : '') +
