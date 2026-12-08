@@ -101,7 +101,7 @@
       -webkit-transform:translate3d(1100px,0,0); transform:translate3d(1100px,0,0); }
     .tk-msg { font-size:30px; line-height:128px; padding-left:20px; }
     /* режим «титри»: текст переноситься по ширині, рядки по одному виїжджають знизу вгору */
-    .tk-run.tk-up { left:20px; right:20px; white-space:normal; word-wrap:break-word; overflow-wrap:break-word; }
+    .tk-run.tk-up { left:20px; right:20px; white-space:normal; word-wrap:break-word; overflow-wrap:break-word; text-align:justify; }
     .fc-cell { -webkit-flex:1; flex:1; min-width:0; -webkit-align-items:center; align-items:center; -webkit-justify-content:center; justify-content:center; }
     .fc-cell + .fc-cell { border-left-width:1px; }
     .fc-sep { width:3px; border-left-width:1px; border-right-width:1px; }
@@ -333,8 +333,7 @@ var RELOAD_AT  = '04:05';  // щоденне перезавантаження с
 var ALLCLEAR_MIN = 10;     // скільки хвилин показувати «ВІДБІЙ ТРИВОГИ»
 var NEWS_SPEED   = 240;    // швидкість біжучого рядка новин, пікселів за секунду
 var NEWS_UP_FONT = 60;     // режим «титри»: розмір шрифту, px (60 — у сегменті видно 2 рядки; 96 — як заряд АКБ, 1 рядок)
-var NEWS_UP_CPS  = 10;     // режим «титри»: швидкість читання, знаків за секунду (скільки стоїть кожен рядок)
-var NEWS_UP_MOVE = 0.6;    // режим «титри»: за скільки секунд рядок виїжджає вгору
+var NEWS_UP_CPS  = 10;     // режим «титри»: швидкість читання, знаків за секунду (з неї — швидкість руху тексту вгору)
 // Радіостанції: [назва, коротко для заголовка, адреса потоку]. Потоки http:// — навмисно:
 // старий iOS 9 не довіряє частині нових HTTPS-сертифікатів, а звук по http Safari пропускає.
 var RADIO = [
@@ -801,30 +800,49 @@ function newsToggleMode() {
   renderNewsList();
   if (news.on) { news.i = Math.max(0, news.i - 1); newsNext(); } // ту саму новину — вже в новому режимі
 }
-function newsY(r, y, anim) {
-  r.style.webkitTransition = anim ? '-webkit-transform ' + NEWS_UP_MOVE + 's ease-out' : 'none';
-  r.style.transition = anim ? 'transform ' + NEWS_UP_MOVE + 's ease-out' : 'none';
-  r.style.webkitTransform = r.style.transform = 'translate3d(0,' + y + 'px,0)';
+// плавний рух тексту: CSS-анімація transform з одного положення в інше (на iPad 2 рахує відеокарта)
+function newsAnim(r, x0, y0, x1, y1, dur) {
+  var name = 'tk' + (++news.n % 2);
+  $('tk-style').textContent =
+    '@-webkit-keyframes ' + name + '{from{-webkit-transform:translate3d(' + x0 + 'px,' + y0 + 'px,0)}to{-webkit-transform:translate3d(' + x1 + 'px,' + y1 + 'px,0)}}' +
+    '@keyframes ' + name + '{from{transform:translate3d(' + x0 + 'px,' + y0 + 'px,0)}to{transform:translate3d(' + x1 + 'px,' + y1 + 'px,0)}}';
+  void r.offsetWidth; // перезапуск анімації
+  r.style.webkitAnimation = r.style.animation = name + ' ' + dur.toFixed(1) + 's linear 1 forwards';
+  // запасний таймер, якщо подія кінця анімації не прийде (вкладка у фоні тощо)
+  news.timer = setTimeout(newsNext, dur * 1000 + 1500);
 }
-// титри: текст на всю ширину, рядок за рядком виїжджає знизу, стоїть, поки читаєш, і йде вгору
+// Можливі переноси в українських словах (мʼякий дефіс \u00AD), щоб вирівнювання по ширині
+// не залишало великих пропусків: між голосними ділимо так — «мо-ло-ко», «вир-ни», «біль-ше».
+// Не відриваємо ь, й, апостроф від попередньої літери і не лишаємо менше двох літер з краю.
+var HY_V = 'аеєиіїоуюяАЕЄИІЇОУЮЯ', HY_STICK = 'ьйЬЙ\'\u02BC\u2019';
+function newsHyphWord(w) {
+  var v = [], i, out = '', cut = {}, b;
+  for (i = 0; i < w.length; i++) if (HY_V.indexOf(w.charAt(i)) >= 0) v.push(i);
+  for (i = 1; i < v.length; i++) {
+    var gap = v[i] - v[i - 1] - 1;
+    if (gap < 1) continue;
+    b = gap === 1 ? v[i] - 1 : v[i - 1] + 2;          // V|CV  або  VC|CV
+    while (b < v[i] && HY_STICK.indexOf(w.charAt(b)) >= 0) b++;  // ь, й, ʼ — до попереднього складу
+    if (b >= 2 && b <= w.length - 2 && b <= v[i]) cut[b] = 1;
+  }
+  for (i = 0; i < w.length; i++) out += (cut[i] ? '\u00AD' : '') + w.charAt(i);
+  return out;
+}
+function newsHyph(text) {
+  return text.replace(/[А-ЩЬЮЯҐЄІЇа-щьюяґєії'\u02BC\u2019]{5,}/g, newsHyphWord);
+}
+// титри: текст на всю ширину (вирівняний по ширині) безперервно пливе знизу вгору, як у кінотеатрі.
+// Швидкість — така, щоб кожен рядок був на екрані приблизно стільки, скільки треба на прочитання.
 function newsUp(text) {
-  var r = $('tk-run'), vh = $('tk-view').offsetHeight;
-  var lh = Math.round(NEWS_UP_FONT * 1.1), slots = Math.max(1, Math.floor(vh / lh));
+  var r = $('tk-run'), vh = $('tk-view').offsetHeight, lh = Math.round(NEWS_UP_FONT * 1.1);
   setClass(r, 'tk-up', true);
   r.style.fontSize = NEWS_UP_FONT + 'px';
   r.style.lineHeight = lh + 'px';
-  r.innerHTML = esc(text);
-  // новий рядок зʼявляється в нижньому «слоті», попередні піднімаються вище
-  var n = Math.max(1, Math.round(r.offsetHeight / lh)), top = Math.max(0, Math.round((vh - slots * lh) / 2)) + (slots - 1) * lh, k = 0;
-  var hold = Math.max(1.6, text.length / n / NEWS_UP_CPS);
-  newsY(r, vh, false);
-  void r.offsetWidth; // зафіксувати початкове положення перед анімацією
-  function step() {
-    if (!news.on) return;
-    if (k < n) { newsY(r, top - k * lh, true); k++; news.timer = setTimeout(step, (NEWS_UP_MOVE + hold) * 1000); }
-    else { newsY(r, top - n * lh - 8, true); news.timer = setTimeout(newsNext, NEWS_UP_MOVE * 1000 + 150); }
-  }
-  step();
+  r.innerHTML = esc(newsHyph(text));
+  var h = r.offsetHeight, n = Math.max(1, Math.round(h / lh));
+  var perLine = Math.max(1.6, text.length / n / NEWS_UP_CPS); // секунд на один рядок
+  var dur = Math.max(4, (vh + h) / lh * perLine);
+  newsAnim(r, 0, vh, 0, -h, dur);
 }
 function newsNext() {
   if (!news.on) return;
@@ -840,14 +858,8 @@ function newsNext() {
   newsStop();
   if (newsMode() === 'up') { newsUp(it.text); return; }
   r.innerHTML = esc(it.text);
-  var w = r.offsetWidth, name = 'tk' + (++news.n % 2), dur = Math.max(4, (w + vw) / NEWS_SPEED);
-  $('tk-style').textContent =
-    '@-webkit-keyframes ' + name + '{from{-webkit-transform:translate3d(' + vw + 'px,0,0)}to{-webkit-transform:translate3d(' + (-w) + 'px,0,0)}}' +
-    '@keyframes ' + name + '{from{transform:translate3d(' + vw + 'px,0,0)}to{transform:translate3d(' + (-w) + 'px,0,0)}}';
-  void r.offsetWidth; // перезапуск анімації
-  r.style.webkitAnimation = r.style.animation = name + ' ' + dur.toFixed(1) + 's linear 1 forwards';
-  // запасний таймер, якщо подія кінця анімації не прийде (вкладка у фоні тощо)
-  news.timer = setTimeout(newsNext, dur * 1000 + 1500);
+  var w = r.offsetWidth;
+  newsAnim(r, vw, 0, -w, 0, Math.max(4, (w + vw) / NEWS_SPEED));
 }
 function newsEnd() { clearTimeout(news.timer); news.timer = setTimeout(newsNext, 400); }
 
