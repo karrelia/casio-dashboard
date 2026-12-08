@@ -143,21 +143,21 @@
     .hm-val .en-chip { padding:0 6px; }
     .hm-val { font-size:28px; line-height:1.3; letter-spacing:0.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     /* головний термостат: температура в кімнаті розміром як заряд АКБ */
-    .th-big { margin-bottom:2px; }
+    .th-big { margin-bottom:0; }
     .th-big .th-main { margin-top:0; }
     .th-big .seg { font-size:96px; }
-    .th-head { -webkit-align-items:center; align-items:center; height:34px; }
+    .th-head { -webkit-align-items:center; align-items:center; height:32px; margin-bottom:7px; }
     .th-head .en-k { width:auto; margin-right:14px; }
     .th-hum { margin-left:auto; padding-left:10px; white-space:nowrap; line-height:1; -webkit-align-items:flex-end; align-items:flex-end; }
-    .th-hum .lbl { font-size:12px; letter-spacing:0.12em; }
-    .th-hum .on { font-size:24px; letter-spacing:0.02em; margin-top:1px; }
+    .th-hum .lbl { font-size:11px; letter-spacing:0.12em; }
+    .th-hum .on { font-size:22px; letter-spacing:0.02em; margin-top:1px; }
     .th-side { margin-left:8px; -webkit-align-self:stretch; align-self:stretch; -webkit-justify-content:space-between; justify-content:space-between;
       -webkit-align-items:flex-start; align-items:flex-start; white-space:nowrap; }
     .th-side .pc { font-size:34px; line-height:1; }
     .th-set { font-size:20px; }
     /* плашки стану (МЕРЕЖА, КОТЕЛ) — однакового розміру */
-    .en-chip.st-chip { font-size:24px; line-height:1.15; padding:0 8px; display:inline-block; vertical-align:middle; }
-    .th-run { font-size:24px; margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .en-chip.st-chip { font-size:21px; line-height:1.15; padding:0 8px; display:inline-block; vertical-align:middle; }
+    .th-run { font-size:24px; margin-top:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .th-run .lbl { font-size:15px; letter-spacing:0.12em; }
 
     .status { font-size:12px; letter-spacing:0.14em; margin-left:auto; white-space:nowrap; padding-left:12px; }
@@ -881,8 +881,8 @@ function renderHome() {
     html += '<div class="en-rows grow col' + (((e.load !== null && e.load !== undefined) + (e.pv !== null && e.pv !== undefined) +
       (e.runtimeH !== undefined) + !!d.meter) >= 3 ? ' many' : '') + '">';
     var since = gridOffSince(e.gridOn);
-    var grid = e.gridOn === true ? '<span class="en-chip st-chip hm-idle on">&#10003; Є</span>' + (e.gridV ? ' <small class="dim">' + Math.round(e.gridV) + ' В</small>' : '')
-      : e.gridOn === false ? '<span class="en-chip st-chip inv">&#10005; НЕМАЄ</span> <span class="on">' + hm((Date.now() - since) / 1000) + '</span>'
+    var grid = e.gridOn === true ? '<span class="en-chip st-chip hm-idle on">Є</span>' + (e.gridV ? ' <small class="dim">' + Math.round(e.gridV) + ' В</small>' : '')
+      : e.gridOn === false ? '<span class="en-chip st-chip inv">НЕМАЄ</span> <span class="on">' + hm((Date.now() - since) / 1000) + '</span>'
       : '<span class="dim">—</span>';
     html += '<div class="en-row row"><span class="en-k lbl">МЕРЕЖА</span><span class="en-v">' + grid + '</span></div>';
     if (e.load !== null && e.load !== undefined) {
