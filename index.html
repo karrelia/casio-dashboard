@@ -25,6 +25,7 @@
       unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
   </style>
   <style id="theme-style"></style>
+  <style id="tk-style"></style>
   <style>
     * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:rgba(0,0,0,0); }
     html, body { width:100%; height:100%; overflow:hidden; background:#000; }
@@ -92,6 +93,13 @@
 
     /* ── ПРОГНОЗ ── */
     .forecast { height:164px; border-bottom-width:1px; -webkit-align-items:stretch; align-items:stretch; }
+    /* біжучий рядок новин — на місці прогнозу, шрифт як заряд АКБ (96 px) */
+    .ticker { height:164px; border-bottom-width:1px; overflow:hidden; position:relative; }
+    .tk-head { font-size:15px; letter-spacing:0.12em; padding:9px 20px 0; height:28px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .tk-view { position:absolute; left:0; right:0; top:30px; bottom:0; overflow:hidden; }
+    .tk-run { position:absolute; left:0; top:0; white-space:nowrap; font-size:96px; line-height:128px; letter-spacing:-0.02em;
+      -webkit-transform:translate3d(1100px,0,0); transform:translate3d(1100px,0,0); }
+    .tk-msg { font-size:30px; line-height:128px; padding-left:20px; }
     .fc-cell { -webkit-flex:1; flex:1; min-width:0; -webkit-align-items:center; align-items:center; -webkit-justify-content:center; justify-content:center; }
     .fc-cell + .fc-cell { border-left-width:1px; }
     .fc-sep { width:3px; border-left-width:1px; border-right-width:1px; }
@@ -214,6 +222,7 @@
     <div class="grow row" style="min-width:0;"><div id="alert-chip" class="dim">ТРИВОГА: ПЕРЕВІРКА_</div></div>
     <div class="row">
       <button class="mode-btn" id="btn-radio" onclick="openRadio()">РАДІО</button>
+      <button class="mode-btn" id="btn-news" onclick="toggleNews()">НОВИНИ</button>
       <button class="mode-btn" id="btn-green" onclick="setTheme('green')">ЗЕЛ</button>
       <button class="mode-btn" id="btn-blue"  onclick="setTheme('blue')">СИН</button>
       <button class="mode-btn" id="btn-amber" onclick="setTheme('amber')">ЯНТ</button>
@@ -253,6 +262,10 @@
   </div>
 
   <div class="forecast row bd" id="forecast"></div>
+  <div class="ticker bd hide" id="ticker" onclick="toggleNews()">
+    <div class="tk-head lbl" id="tk-head">&#9632; НОВИНИ</div>
+    <div class="tk-view" id="tk-view"><div class="tk-run on" id="tk-run"></div></div>
+  </div>
 
   <div class="bottom row">
     <div class="agenda grow col">
@@ -294,6 +307,7 @@ var NIGHT_FROM = 23;       // нічне затемнення з 23:00 ...
 var NIGHT_TO   = 7;        // ... до 07:00 (дотик до екрана — яскравість на 1 хв)
 var RELOAD_AT  = '04:05';  // щоденне перезавантаження сторінки (звільняє пам'ять Safari)
 var ALLCLEAR_MIN = 10;     // скільки хвилин показувати «ВІДБІЙ ТРИВОГИ»
+var NEWS_SPEED   = 240;    // швидкість біжучого рядка новин, пікселів за секунду
 // Радіостанції: [назва, коротко для заголовка, адреса потоку]. Потоки http:// — навмисно:
 // старий iOS 9 не довіряє частині нових HTTPS-сертифікатів, а звук по http Safari пропускає.
 var RADIO = [
@@ -537,6 +551,66 @@ function openRadio() {
   setClass($('radio-overlay'), 'hide', false);
 }
 function closeRadio() { setClass($('radio-overlay'), 'hide', true); }
+
+// ── НОВИНИ: біжучий рядок замість прогнозу ─────────────────────
+// По одній новині: кожна пробігає справа наліво, потім наступна. Анімація — CSS-перетворенням
+// (translate3d), щоб на iPad 2 рядок рухався плавно і не навантажував процесор.
+var news = { on: false, items: [], i: 0, n: 0, loaded: 0, configured: true, timer: null };
+function toggleNews() { setNews(!news.on); }
+function setNews(on) {
+  news.on = on;
+  store('news-mode', on ? '1' : '0');
+  setClass($('btn-news'), 'act', on);
+  setClass($('forecast'), 'hide', on);
+  setClass($('ticker'), 'hide', !on);
+  if (on) { if (Date.now() - news.loaded > 4 * 60000) loadNews(); else newsNext(); }
+  else newsStop();
+  renderAgenda();
+}
+function loadNews() {
+  get('api/news', function (err, d) {
+    if (err || !d) { if (!news.items.length) newsMsg('НОВИНИ: НЕМАЄ ЗВʼЯЗКУ_'); return; }
+    news.loaded = Date.now();
+    news.configured = d.configured !== false;
+    if (!news.configured) { newsMsg('ДОДАЙТЕ КАНАЛИ: TG_CHANNELS У VERCEL'); return; }
+    var was = news.items.length;
+    news.items = d.items || [];
+    if (!news.items.length) { newsMsg('ЗА ОСТАННІ ГОДИНИ НОВИН НЕМАЄ'); return; }
+    if (!was && news.on) { news.i = 0; newsNext(); }
+  });
+}
+function newsMsg(m) {
+  newsStop();
+  $('tk-head').innerHTML = '&#9632; НОВИНИ';
+  $('tk-run').innerHTML = '<span class="tk-msg dim">' + esc(m) + '</span>';
+  var r = $('tk-run'); r.style.webkitTransform = r.style.transform = 'translate3d(0,0,0)';
+}
+function newsStop() {
+  var r = $('tk-run');
+  r.style.webkitAnimation = r.style.animation = 'none';
+}
+function newsNext() {
+  if (!news.on) return;
+  if (!news.items.length) { if (news.configured) newsMsg('ЗАВАНТАЖЕННЯ_'); return; }
+  if (news.i >= news.items.length) { news.i = 0; if (Date.now() - news.loaded > 4 * 60000) loadNews(); }
+  var it = news.items[news.i], d = new Date(it.t);
+  $('tk-head').innerHTML = '&#9632; НОВИНИ &#183; ' + esc(it.title.toUpperCase()) + ' &#183; ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) +
+    ' &#183; ' + (news.i + 1) + '/' + news.items.length;
+  news.i++;
+  var r = $('tk-run'), vw = $('tk-view').offsetWidth;
+  newsStop();
+  r.innerHTML = esc(it.text);
+  var w = r.offsetWidth, name = 'tk' + (++news.n % 2), dur = Math.max(4, (w + vw) / NEWS_SPEED);
+  $('tk-style').textContent =
+    '@-webkit-keyframes ' + name + '{from{-webkit-transform:translate3d(' + vw + 'px,0,0)}to{-webkit-transform:translate3d(' + (-w) + 'px,0,0)}}' +
+    '@keyframes ' + name + '{from{transform:translate3d(' + vw + 'px,0,0)}to{transform:translate3d(' + (-w) + 'px,0,0)}}';
+  void r.offsetWidth; // перезапуск анімації
+  r.style.webkitAnimation = r.style.animation = name + ' ' + dur.toFixed(1) + 's linear 1 forwards';
+  // запасний таймер, якщо подія кінця анімації не прийде (вкладка у фоні тощо)
+  clearTimeout(news.timer);
+  news.timer = setTimeout(newsNext, dur * 1000 + 1500);
+}
+function newsEnd() { clearTimeout(news.timer); news.timer = setTimeout(newsNext, 400); }
 
 // ── HTTP ───────────────────────────────────────────────────────
 function get(url, cb) {
@@ -974,6 +1048,10 @@ setInterval(tick, 1000);
 loadAlerts();   setInterval(loadAlerts, 30 * 1000);
 loadWeather();  setInterval(loadWeather, 10 * 60 * 1000);
 loadPanel();    setInterval(loadPanel, 60 * 1000);
+$('tk-run').addEventListener('webkitAnimationEnd', newsEnd, false);
+$('tk-run').addEventListener('animationend', newsEnd, false);
+setInterval(function () { if (news.on) loadNews(); }, 5 * 60 * 1000);
+if (store('news-mode') === '1') setNews(true);
 document.addEventListener('touchstart', function () {}, false);
 </script>
 </body>
