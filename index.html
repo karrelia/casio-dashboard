@@ -50,10 +50,13 @@
       border-width:1px; border-style:solid; border-radius:2px; padding:7px 9px; margin-left:6px; cursor:pointer; outline:none; }
 
     /* ── ТРИВОГА ── */
-    #alert-banner { height:70px; padding:0 22px; }
-    #alert-banner .ab-title { font-size:34px; font-weight:600; letter-spacing:0.08em; }
-    #alert-banner .ab-sub { font-size:19px; letter-spacing:0.12em; margin-left:18px; }
-    #alert-banner .ab-timer { font-size:38px; margin-left:auto; }
+    #alert-banner { height:52px; padding:0 20px; }
+    #alert-banner .ab-title { font-size:30px; font-weight:600; letter-spacing:0.06em; white-space:nowrap; }
+    #alert-banner .ab-sub { font-size:19px; letter-spacing:0.1em; margin-left:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+    #alert-banner .ab-timer { font-size:34px; margin-left:auto; padding-left:14px; white-space:nowrap; }
+    .portrait #alert-banner .t-long { display:none; }
+    .portrait #alert-banner .ab-sub { font-size:16px; letter-spacing:0.06em; }
+    .src-link { color:inherit; text-decoration:none; margin-right:14px; }
     .pulse { -webkit-animation:pulse 2s ease-in-out infinite; animation:pulse 2s ease-in-out infinite; }
     @-webkit-keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.55} }
     @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.55} }
@@ -129,7 +132,7 @@
     .hm-name { font-size:15px; letter-spacing:0.12em; }
     .hm-val { font-size:28px; line-height:1.15; letter-spacing:0.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
-    .status { font-size:12px; letter-spacing:0.14em; margin-left:auto; white-space:nowrap; }
+    .status { font-size:12px; letter-spacing:0.14em; margin-left:auto; white-space:nowrap; padding-left:12px; }
 
     /* ── ПОРТРЕТНА ОРІЄНТАЦІЯ ── */
     .portrait .top { -webkit-flex-direction:column; flex-direction:column; -webkit-flex:0 0 auto; flex:0 0 auto; }
@@ -165,7 +168,7 @@
 <div class="watch col" id="watch">
   <div class="watch-inner bd"></div>
 
-  <div class="header row bd">
+  <div class="header row bd" id="header">
     <div class="brand lbl" id="brand">&#9679; CASIO &nbsp;&#183;&nbsp; ДІМ</div>
     <div class="grow row" style="-webkit-justify-content:center;justify-content:center;"><div id="alert-chip" class="dim">ТРИВОГА: ПЕРЕВІРКА_</div></div>
     <div class="row">
@@ -178,7 +181,7 @@
   </div>
 
   <div id="alert-banner" class="row inv hide">
-    <div class="ab-title" id="ab-title">ПОВІТРЯНА ТРИВОГА</div>
+    <div class="ab-title" id="ab-title"><span class="t-long">ПОВІТРЯНА </span>ТРИВОГА</div>
     <div class="ab-sub" id="ab-sub"></div>
     <div class="ab-timer seg" id="ab-timer"></div>
   </div>
@@ -211,7 +214,7 @@
 
   <div class="bottom row">
     <div class="agenda grow col">
-      <div class="p-label lbl bd row"><span id="panel-label">&#9632; ПОДІЇ &#8212; НАЙБЛИЖЧІ 7 ДНІВ</span><span class="status" id="status">&#8203;</span></div>
+      <div class="p-label lbl bd row"><span id="panel-label">&#9632; ПОДІЇ &#8212; НАЙБЛИЖЧІ 7 ДНІВ</span><span class="status row"><a class="src-link" id="alert-src" href="https://neptun.in.ua/" target="_blank"></a><span id="status">&#8203;</span></span></div>
       <div class="ag-list grow" id="agenda"><div class="msg dim">ЗАВАНТАЖЕННЯ_</div></div>
     </div>
   </div>
@@ -440,12 +443,12 @@ function loadWeather() {
 }
 
 // ── ПОВІТРЯНА ТРИВОГА ──────────────────────────────────────────
-function shortRegion(r) { return String(r || '').replace(' область', ' обл.').toUpperCase(); }
+function shortRegion(r) { return String(r || '').replace(' область', ' обл.').replace(' район', ' р-н').toUpperCase(); }
 function loadAlerts() {
   get('api/alerts', function (err, d) {
     var chip = $('alert-chip');
     if (err || !d || d.error) {
-      chip.className = 'dim'; chip.innerHTML = 'ТРИВОГА: НЕМАЄ ДАНИХ &#183; ' + shortRegion(d && d.region);
+      chip.className = 'dim'; chip.innerHTML = 'ТРИВОГА: НЕМАЄ ДАНИХ &#183; ' + shortRegion(d && (d.place || d.region));
       return;
     }
     state.serverSkew = d.now - Date.now();
@@ -453,12 +456,16 @@ function loadAlerts() {
     if (d.active) state.allClearUntil = 0;
     state.alertWas = d.active;
     state.alert = d;
+    var place = shortRegion(d.place || d.region);
+    // джерело даних (для NEPTUN — обов'язкове видиме посилання)
+    $('alert-src').innerHTML = d.source === 'neptun.in.ua' ? 'ТРИВОГИ: NEPTUN.IN.UA' : '';
     if (d.active) {
-      chip.className = 'inv pulse'; chip.innerHTML = '&#9888; ТРИВОГА &#183; ' + shortRegion(d.region);
+      chip.className = 'inv pulse'; chip.innerHTML = '&#9888; ТРИВОГА &#183; ' + place;
     } else if (d.partial && d.partial.length) {
-      chip.className = 'on'; chip.innerHTML = '&#9888; ТРИВОГА ПОРУЧ: ' + esc(d.partial.join(', ').toUpperCase());
+      var near = []; for (var i = 0; i < d.partial.length; i++) near.push(shortRegion(d.partial[i]));
+      chip.className = 'on'; chip.innerHTML = '&#9888; ТРИВОГА ПОРУЧ: ' + esc(near.join(', '));
     } else {
-      chip.className = 'dim'; chip.innerHTML = '&#9675; ТРИВОГИ НЕМАЄ &#183; ' + shortRegion(d.region);
+      chip.className = 'dim'; chip.innerHTML = '&#9675; ТРИВОГИ НЕМАЄ &#183; ' + place;
     }
     applyNight();
     renderAlertTimer();
@@ -469,12 +476,12 @@ function renderAlertTimer() {
   var active = a && a.active, allClear = !active && Date.now() < state.allClearUntil;
   var vis = !!(active || allClear);
   setClass(banner, 'hide', !vis);
-  setClass($('forecast'), 'hide', vis);
+  setClass($('header'), 'hide', vis); // банер стає на місце заголовка: прогноз і решта лишаються
   if (vis !== state.bannerVis) { state.bannerVis = vis; renderAgenda(); } // місце під події змінилось
   setClass(banner, 'pulse', !!active);
   if (active) {
-    $('ab-title').textContent = 'ПОВІТРЯНА ТРИВОГА';
-    $('ab-sub').textContent = shortRegion(a.region) + (a.sinceText ? ' · З ' + a.sinceText : '');
+    $('ab-title').innerHTML = '<span class="t-long">ПОВІТРЯНА </span>ТРИВОГА';
+    $('ab-sub').textContent = shortRegion(a.place || a.region) + (a.sinceText ? ' · З ' + a.sinceText : '');
     if (a.since) {
       var sec = Math.max(0, Math.floor((Date.now() + state.serverSkew - a.since) / 1000));
       var hh = Math.floor(sec / 3600), mm = Math.floor(sec / 60) % 60, ss = sec % 60;
@@ -482,7 +489,7 @@ function renderAlertTimer() {
     } else $('ab-timer').textContent = '';
   } else if (allClear) {
     $('ab-title').textContent = 'ВІДБІЙ ТРИВОГИ';
-    $('ab-sub').textContent = shortRegion(a && a.region);
+    $('ab-sub').textContent = shortRegion(a && (a.place || a.region));
     $('ab-timer').textContent = '';
   }
 }
