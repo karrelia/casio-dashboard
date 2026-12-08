@@ -7,6 +7,7 @@ var tz = require('../lib/tz');
 var dess = require('../lib/dessmonitor');
 var tuya = require('../lib/tuya');
 var poer = require('../lib/poer');
+var runtime = require('../lib/runtime');
 
 var cache = { at: 0, data: null };
 var TTL = 60 * 1000; // хмара SmartESS оновлюється раз на 1–5 хв
@@ -122,6 +123,10 @@ module.exports = async function handler(req, res) {
   });
 
   await Promise.all(jobs);
+  // облік роботи котла на сервері (якщо підключено сховище); інакше рахує сам iPad
+  if (out.heat.length) {
+    try { out.boiler = await runtime.track(out.heat, cfg.TZ); } catch (err) { out.errors.push(err.message); }
+  }
   // порядок пристроїв — як у TUYA_DEVICES
   out.home.sort(function (a, b) { return devices.map(function (d) { return d.id; }).indexOf(a.id) - devices.map(function (d) { return d.id; }).indexOf(b.id); });
   if (debug) { out.raw = raw; return res.status(200).json(out); }

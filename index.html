@@ -621,7 +621,8 @@ function loadPanel() {
     if (err || !d) { if (!state.homeMode) $('agenda').innerHTML = '<div class="msg dim">НЕМАЄ ДАНИХ ПРО ДІМ_</div>'; return; }
     state.homeMode = true;
     state.home = d;
-    if (d.heat && d.heat.length) boilerTrack(d.heat);
+    if (d.boiler && d.boiler.server) state.boiler = d.boiler; // облік на сервері — спільний для всіх пристроїв
+    else if (d.heat && d.heat.length) boilerTrack(d.heat);
     if (d.meter) meterTrack(d.meter);
     $('panel-label').innerHTML = '&#9632; ЕНЕРГІЯ &#183; ДІМ';
     renderHome();

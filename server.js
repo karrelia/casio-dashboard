@@ -26,7 +26,8 @@ var API = {
   weather: require('./api/weather'),
   calendar: require('./api/calendar'),
   home: require('./api/home'),
-  alerts: require('./api/alerts')
+  alerts: require('./api/alerts'),
+  track: require('./api/track')
 };
 
 // Лише ці файли віддаються як статика (.env та код сервера — ніколи)
