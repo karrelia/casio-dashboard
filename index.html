@@ -916,8 +916,8 @@ function renderHome() {
     for (i = 0; i < heat.length; i++) {
       var t = heat[i], st;
       if (i === 0 && !t.error && t.online !== false && t.temp !== null && t.temp !== undefined) { // перший — великим
-        var chip = t.heating ? '<span class="en-chip st-chip inv">ГРІЄ</span>'
-          : '<span class="en-chip st-chip hm-idle on">' + (t.mode === 'off' ? 'ВИМК' : t.mode === 'eco' ? 'ЕКО' : 'НЕ ГРІЄ') + '</span>';
+        var chip = t.heating ? '<span class="en-chip st-chip inv">ON</span>'
+          : '<span class="en-chip st-chip hm-idle on">OFF</span>';
         var run = boilerRun(t.id);
         // заголовок — лише «КОТЕЛ»; вологість у кімнаті праворуч, великими цифрами
         html += '<div class="hm-row th-big"><div class="th-head row"><span class="en-k lbl">КОТЕЛ</span>' + chip +
@@ -932,8 +932,8 @@ function renderHome() {
       if (t.error || t.online === false) st = '<span class="dim">' + (!t.error ? 'НЕ НА ЗВʼЯЗКУ' : t.why === 'key' ? 'КЛЮЧ НЕ ПРИЙНЯТО'
         : t.why === 'empty' ? 'НЕМАЄ ПРИСТРОЇВ' : 'НЕМАЄ ДАНИХ') + '</span>';
       else {
-        st = t.heating ? '<span class="en-chip inv">ГРІЄ</span>'
-          : '<span class="en-chip hm-idle">' + (t.mode === 'off' ? 'ВИМК' : t.mode === 'eco' ? 'ЕКО' : 'НЕ ГРІЄ') + '</span>';
+        st = t.heating ? '<span class="en-chip inv">ON</span>'
+          : '<span class="en-chip hm-idle">OFF</span>';
         if (t.temp !== null && t.temp !== undefined) st += ' ' + t.temp.toFixed(1) + '&#176;';
         if (t.set !== null && t.set !== undefined && t.mode !== 'off') st += ' <span class="dim">&#8594;' + (Math.round(t.set * 10) / 10) + '&#176;</span>';
       }
