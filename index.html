@@ -101,7 +101,7 @@
       -webkit-transform:translate3d(1100px,0,0); transform:translate3d(1100px,0,0); }
     .tk-msg { font-size:30px; line-height:128px; padding-left:20px; }
     /* режим «титри»: текст переноситься по ширині, рядки по одному виїжджають знизу вгору */
-    .tk-run.tk-up { left:20px; right:20px; white-space:normal; word-wrap:break-word; overflow-wrap:break-word; text-align:justify; }
+    .tk-run.tk-up { left:20px; right:20px; white-space:normal; word-wrap:break-word; overflow-wrap:break-word; text-align:left; }
     .fc-cell { -webkit-flex:1; flex:1; min-width:0; -webkit-align-items:center; align-items:center; -webkit-justify-content:center; justify-content:center; }
     .fc-cell + .fc-cell { border-left-width:1px; }
     .fc-sep { width:3px; border-left-width:1px; border-right-width:1px; }
@@ -811,19 +811,22 @@ function newsAnim(r, x0, y0, x1, y1, dur) {
   // запасний таймер, якщо подія кінця анімації не прийде (вкладка у фоні тощо)
   news.timer = setTimeout(newsNext, dur * 1000 + 1500);
 }
-// Можливі переноси в українських словах (мʼякий дефіс \u00AD), щоб вирівнювання по ширині
-// не залишало великих пропусків: між голосними ділимо так — «мо-ло-ко», «вир-ни», «біль-ше».
-// Не відриваємо ь, й, апостроф від попередньої літери і не лишаємо менше двох літер з краю.
-var HY_V = 'аеєиіїоуюяАЕЄИІЇОУЮЯ', HY_STICK = 'ьйЬЙ\'\u02BC\u2019';
+// Переноси в українських словах (мʼякий дефіс \u00AD): браузер ставить дефіс лише там, де слово
+// справді не вміщується, тож рядок заповнюється майже до краю без розтягування пропусків.
+// За правописом: переносимо по складах, а збіг приголосних можна ділити будь-де («се-стра», «сес-тра», «сест-ра»).
+// Не відриваємо ь, й, апостроф від попередньої літери, не розриваємо «дж», «дз» і не лишаємо однієї літери з краю.
+var HY_V = 'аеєиіїоуюяАЕЄИІЇОУЮЯ', HY_STICK = 'ьйЬЙ\'\u02BC\u2019', HY_APO = '\'\u02BC\u2019';
 function newsHyphWord(w) {
-  var v = [], i, out = '', cut = {}, b;
+  var v = [], i, b, out = '', cut = {}, c;
   for (i = 0; i < w.length; i++) if (HY_V.indexOf(w.charAt(i)) >= 0) v.push(i);
   for (i = 1; i < v.length; i++) {
-    var gap = v[i] - v[i - 1] - 1;
-    if (gap < 1) continue;
-    b = gap === 1 ? v[i] - 1 : v[i - 1] + 2;          // V|CV  або  VC|CV
-    while (b < v[i] && HY_STICK.indexOf(w.charAt(b)) >= 0) b++;  // ь, й, ʼ — до попереднього складу
-    if (b >= 2 && b <= w.length - 2 && b <= v[i]) cut[b] = 1;
+    for (b = v[i - 1] + 1; b < v[i]; b++) {                    // між двома голосними: перед кожною приголосною
+      c = w.charAt(b);
+      if (HY_STICK.indexOf(c) >= 0) continue;                  // ь, й, ʼ не починають рядок
+      if (HY_APO.indexOf(w.charAt(b - 1)) >= 0) continue;     // і після апострофа не розриваємо
+      if (/[дД]/.test(w.charAt(b - 1)) && /[жзЖЗ]/.test(c)) continue; // дж, дз
+      if (b >= 2 && b <= w.length - 2) cut[b] = 1;
+    }
   }
   for (i = 0; i < w.length; i++) out += (cut[i] ? '\u00AD' : '') + w.charAt(i);
   return out;
@@ -831,7 +834,7 @@ function newsHyphWord(w) {
 function newsHyph(text) {
   return text.replace(/[А-ЩЬЮЯҐЄІЇа-щьюяґєії'\u02BC\u2019]{5,}/g, newsHyphWord);
 }
-// титри: текст на всю ширину (вирівняний по ширині) безперервно пливе знизу вгору, як у кінотеатрі.
+// титри: текст на всю ширину (з переносами слів) безперервно пливе знизу вгору, як у кінотеатрі.
 // Швидкість — така, щоб кожен рядок був на екрані приблизно стільки, скільки треба на прочитання.
 function newsUp(text) {
   var r = $('tk-run'), vh = $('tk-view').offsetHeight, lh = Math.round(NEWS_UP_FONT * 1.1);
