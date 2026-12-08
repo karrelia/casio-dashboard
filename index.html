@@ -186,6 +186,17 @@
     #pass-overlay input { background:transparent; border-width:1px; border-style:solid; border-radius:3px; padding:10px 14px; margin:16px 0;
       font-family:'Plex',monospace; font-size:28px; width:420px; text-align:center; outline:none; }
     #pass-overlay .mode-btn { font-size:20px; padding:10px 30px; }
+
+    /* ── РАДІО ── */
+    #radio-overlay { position:absolute; left:0; top:0; right:0; bottom:0; z-index:9; -webkit-justify-content:center; justify-content:center; -webkit-align-items:center; align-items:center; }
+    .rd-title { font-size:24px; letter-spacing:0.15em; }
+    #rd-status { font-size:16px; letter-spacing:0.12em; margin-top:8px; min-height:20px; }
+    .rd-grid { width:90%; margin:18px 0 10px; display:-webkit-flex; display:flex; -webkit-flex-wrap:wrap; flex-wrap:wrap; -webkit-justify-content:center; justify-content:center; }
+    #radio-overlay .rd-st { width:30%; margin:7px 1.5%; padding:16px 6px; font-size:19px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .portrait #radio-overlay .rd-st { width:46%; margin:8px 2%; padding:20px 6px; }
+    #radio-overlay .rd-ctl { font-size:20px; padding:10px 30px; margin:8px 8px 0; }
+    .rd-note { font-size:13px; letter-spacing:0.1em; margin-top:16px; }
+    #btn-radio { max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   </style>
 </head>
 <body>
@@ -197,6 +208,7 @@
     <div class="brand lbl" id="brand">&#9679; CASIO &nbsp;&#183;&nbsp; ДІМ</div>
     <div class="grow row" style="-webkit-justify-content:center;justify-content:center;"><div id="alert-chip" class="dim">ТРИВОГА: ПЕРЕВІРКА_</div></div>
     <div class="row">
+      <button class="mode-btn" id="btn-radio" onclick="openRadio()">РАДІО</button>
       <button class="mode-btn" id="btn-green" onclick="setTheme('green')">ЗЕЛ</button>
       <button class="mode-btn" id="btn-blue"  onclick="setTheme('blue')">СИН</button>
       <button class="mode-btn" id="btn-amber" onclick="setTheme('amber')">ЯНТ</button>
@@ -205,7 +217,7 @@
     </div>
   </div>
 
-  <div id="alert-banner" class="row inv hide">
+  <div id="alert-banner" class="row inv hide" onclick="if (radio.want) openRadio();">
     <div class="ab-title" id="ab-title"><span class="t-long">ПОВІТРЯНА </span>ТРИВОГА</div>
     <div class="ab-sub" id="ab-sub"></div>
     <div class="ab-timer seg" id="ab-timer"></div>
@@ -246,6 +258,17 @@
 
   <div id="night"></div>
 
+  <div id="radio-overlay" class="col hide">
+    <div class="rd-title on">&#9835; РАДІО</div>
+    <div class="dim" id="rd-status"></div>
+    <div class="rd-grid" id="rd-grid"></div>
+    <div class="row">
+      <button class="mode-btn rd-ctl" id="rd-stop" onclick="radioStop()">&#9632; СТОП</button>
+      <button class="mode-btn rd-ctl" onclick="closeRadio()">ЗАКРИТИ</button>
+    </div>
+    <div class="rd-note lbl">ГУЧНІСТЬ — КНОПКАМИ НА iPAD</div>
+  </div>
+
   <div id="pass-overlay" class="col hide">
     <div class="on" style="font-size:24px;letter-spacing:0.15em;">ПАРОЛЬ ДАШБОРДА</div>
     <div class="dim" style="font-size:14px;letter-spacing:0.1em;margin-top:6px;">ЗНАЧЕННЯ DASH_SECRET У VERCEL</div>
@@ -265,6 +288,20 @@ var NIGHT_FROM = 23;       // нічне затемнення з 23:00 ...
 var NIGHT_TO   = 7;        // ... до 07:00 (дотик до екрана — яскравість на 1 хв)
 var RELOAD_AT  = '04:05';  // щоденне перезавантаження сторінки (звільняє пам'ять Safari)
 var ALLCLEAR_MIN = 10;     // скільки хвилин показувати «ВІДБІЙ ТРИВОГИ»
+// Радіостанції: [назва, коротко для заголовка, адреса потоку]. Потоки http:// — навмисно:
+// старий iOS 9 не довіряє частині нових HTTPS-сертифікатів, а звук по http Safari пропускає.
+var RADIO = [
+  ['УКРАЇНСЬКЕ РАДІО', 'УР-1',     'https://radio.ukr.radio/ur1-mp3'],
+  ['РАДІО ПРОМІНЬ',    'ПРОМІНЬ',  'https://radio.ukr.radio/ur2-mp3'],
+  ['РАДІО КУЛЬТУРА',   'КУЛЬТУРА', 'https://radio.ukr.radio/ur3-mp3'],
+  ['HIT FM',           'HIT FM',   'http://online.hitfm.ua/HitFM'],
+  ['KISS FM',          'KISS FM',  'http://online.kissfm.ua/KissFM'],
+  ['RADIO ROKS',       'ROKS',     'http://online.radioroks.ua/RadioROKS'],
+  ['НАШЕ РАДІО',       'НАШЕ',     'http://online.nasheradio.ua/NasheRadio'],
+  ['МЕЛОДІЯ FM',       'МЕЛОДІЯ',  'http://online.melodiafm.ua/MelodiaFM'],
+  ['РАДІО RELAX',      'RELAX',    'http://online.radiorelax.ua/RadioRelax'],
+  ['РАДІО БАЙРАКТАР',  'БАЙРАКТАР','http://online.radiobayraktar.ua/RadioBayraktar']
+];
 // ═══════════════════════════════════════════════════════════════════
 
 var DOW_S = ['НД','ПН','ВТ','СР','ЧТ','ПТ','СБ'];
@@ -294,7 +331,7 @@ function themeCSS(c) {
     '.inv{background-color:'+c.on+';color:'+c.screen+'}' +
     'svg.ic{stroke:'+c.on+'}svg.ic.dim{stroke:'+c.dim+'}' +
     '.mode-btn{color:'+c.dim+';border-color:'+c.off+'}.mode-btn.act{color:'+c.on+';border-color:'+c.dim+'}' +
-    '#pass-overlay{background-color:'+c.screen+'}#pass-overlay input{border-color:'+c.dim+'}' +
+    '#pass-overlay,#radio-overlay{background-color:'+c.screen+'}#pass-overlay input{border-color:'+c.dim+'}' +
     '.now-meta b,.ag-day.today{color:'+c.on+'}' +
     '.cell{border-color:'+c.dim+'}.cell.fill{background-color:'+c.on+'}';
 }
@@ -347,7 +384,7 @@ function tick() {
     applyNight(now);
     renderAgenda(); // перерахувати, скільки подій влазить (шрифти, банер тривоги)
     if (state.homeMode) renderHome(); // таймер відключення
-    if (pad(now.getHours()) + ':' + pad(now.getMinutes()) === RELOAD_AT && !(state.alert && state.alert.active)) {
+    if (pad(now.getHours()) + ':' + pad(now.getMinutes()) === RELOAD_AT && !(state.alert && state.alert.active) && !radio.want) {
       setTimeout(function () { location.reload(); }, 2000);
     }
   }
@@ -374,6 +411,86 @@ document.addEventListener('touchend', function (e) {
   if (e.target && e.target.tagName === 'BUTTON') return;
   if (hasClass(document.body, 'is-night')) { state.wakeUntil = Date.now() + 60000; applyNight(); setTimeout(applyNight, 61000); }
 }, false);
+
+// ── РАДІО ──────────────────────────────────────────────────────
+// Один <audio> на всю сторінку: перший запуск — дотиком (вимога iOS), далі той самий елемент
+// можна перезапускати з таймера. Сторож щохвилі дивиться, чи йде звук, і перепідключає потік.
+var radio = { el:null, idx:-1, want:false, tries:0, timer:null, lastT:-1, still:0, msg:'' };
+function radioEl() {
+  if (radio.el) return radio.el;
+  var a = document.createElement('audio');
+  a.preload = 'none';
+  a.addEventListener('playing', function () { radio.tries = 0; radio.still = 0; radioMsg('ГРАЄ'); }, false);
+  a.addEventListener('waiting', function () { if (radio.want) radioMsg('БУФЕРИЗАЦІЯ_'); }, false);
+  a.addEventListener('error', function () { radioFail(); }, false);
+  a.addEventListener('ended', function () { radioFail(); }, false);
+  document.body.appendChild(a);
+  radio.el = a;
+  setInterval(radioWatch, 10000);
+  return a;
+}
+function radioStart() {
+  var a = radioEl();
+  clearTimeout(radio.timer);
+  radio.lastT = -1; radio.still = 0;
+  a.src = RADIO[radio.idx][2];
+  a.load();
+  var p = a.play();
+  if (p && p['catch']) p['catch'](function () {});
+  radioMsg('ПІДКЛЮЧЕННЯ_');
+}
+function radioFail() {
+  if (!radio.want) return;
+  radio.tries++;
+  if (radio.tries > 4) { radioStop(); radioMsg('НЕ ВІДТВОРЮЄТЬСЯ — ОБЕРІТЬ ІНШУ СТАНЦІЮ'); return; }
+  radioMsg('ПЕРЕПІДКЛЮЧЕННЯ_');
+  clearTimeout(radio.timer);
+  radio.timer = setTimeout(radioStart, 3000 * radio.tries);
+}
+function radioWatch() {
+  if (!radio.want || !radio.el) return;
+  var t = radio.el.currentTime;
+  if (t === radio.lastT) { radio.still++; if (radio.still >= 2) { radio.still = 0; radioFail(); } }
+  else radio.still = 0;
+  radio.lastT = t;
+}
+function radioPlay(i) {
+  radio.idx = i; radio.want = true; radio.tries = 0;
+  store('radio-station', String(i));
+  radioStart();
+  radioRender();
+}
+function radioStop() {
+  radio.want = false;
+  clearTimeout(radio.timer);
+  if (radio.el) { radio.el.pause(); radio.el.removeAttribute('src'); radio.el.load(); }
+  radioMsg('');
+  radioRender();
+}
+function radioMsg(m) {
+  radio.msg = m;
+  var st = radio.idx >= 0 ? RADIO[radio.idx][0] : '';
+  $('rd-status').innerHTML = m ? esc((radio.want ? st + ' · ' : '') + m) : '&#8203;';
+}
+function radioRender() {
+  var html = '';
+  for (var i = 0; i < RADIO.length; i++) {
+    html += '<button class="mode-btn rd-st' + (radio.want && radio.idx === i ? ' act' : '') + '" onclick="radioPlay(' + i + ')">' +
+      (radio.want && radio.idx === i ? '&#9654; ' : '') + esc(RADIO[i][0]) + '</button>';
+  }
+  $('rd-grid').innerHTML = html;
+  setClass($('rd-stop'), 'hide', !radio.want);
+  var b = $('btn-radio');
+  b.innerHTML = radio.want ? '&#9835; ' + esc(RADIO[radio.idx][1]) : 'РАДІО';
+  setClass(b, 'act', radio.want);
+}
+function openRadio() {
+  if (radio.idx < 0) { var s = parseInt(store('radio-station'), 10); if (s >= 0 && s < RADIO.length) radio.idx = s; }
+  radioRender();
+  radioMsg(radio.msg);
+  setClass($('radio-overlay'), 'hide', false);
+}
+function closeRadio() { setClass($('radio-overlay'), 'hide', true); }
 
 // ── HTTP ───────────────────────────────────────────────────────
 function get(url, cb) {
