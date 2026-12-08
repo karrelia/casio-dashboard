@@ -100,6 +100,8 @@
     .tk-run { position:absolute; left:0; top:0; white-space:nowrap; font-size:96px; line-height:128px; letter-spacing:-0.02em;
       -webkit-transform:translate3d(1100px,0,0); transform:translate3d(1100px,0,0); }
     .tk-msg { font-size:30px; line-height:128px; padding-left:20px; }
+    /* режим «титри»: текст переноситься по ширині, рядки по одному виїжджають знизу вгору */
+    .tk-run.tk-up { left:20px; right:20px; white-space:normal; word-wrap:break-word; overflow-wrap:break-word; }
     .fc-cell { -webkit-flex:1; flex:1; min-width:0; -webkit-align-items:center; align-items:center; -webkit-justify-content:center; justify-content:center; }
     .fc-cell + .fc-cell { border-left-width:1px; }
     .fc-sep { width:3px; border-left-width:1px; border-right-width:1px; }
@@ -304,6 +306,7 @@
     <div class="nw-list" id="nw-list"></div>
     <div class="row">
       <button class="mode-btn rd-ctl" id="nw-show" onclick="setNews(!news.on)">&#9654; ПОКАЗАТИ</button>
+      <button class="mode-btn rd-ctl" id="nw-mode" onclick="newsToggleMode()">&#8593; ТИТРИ</button>
       <button class="mode-btn rd-ctl" id="nw-close" onclick="closeNews()">ЗАКРИТИ</button>
     </div>
     <div class="rd-note lbl" id="nw-note">&#10003; — ПОКАЗУВАТИ &#183; &#9650;&#9660; — ПОРЯДОК &#183; ПІДСУМОК — ПЕРЕД НОВИНАМИ</div>
@@ -329,6 +332,8 @@ var NIGHT_TO   = 7;        // ... до 07:00 (дотик до екрана — �
 var RELOAD_AT  = '04:05';  // щоденне перезавантаження сторінки (звільняє пам'ять Safari)
 var ALLCLEAR_MIN = 10;     // скільки хвилин показувати «ВІДБІЙ ТРИВОГИ»
 var NEWS_SPEED   = 240;    // швидкість біжучого рядка новин, пікселів за секунду
+var NEWS_UP_CPS  = 7;      // режим «титри»: швидкість читання, знаків за секунду (скільки стоїть кожен рядок)
+var NEWS_UP_MOVE = 0.6;    // режим «титри»: за скільки секунд рядок виїжджає вгору
 // Радіостанції: [назва, коротко для заголовка, адреса потоку]. Потоки http:// — навмисно:
 // старий iOS 9 не довіряє частині нових HTTPS-сертифікатів, а звук по http Safari пропускає.
 var RADIO = [
@@ -683,6 +688,8 @@ function renderModels() {
 function renderNewsList() {
   $('nw-title').innerHTML = news.pick ? '&#9632; ПІДСУМОК &#183; МОДЕЛЬ' : '&#9632; НОВИНИ &#183; КАНАЛИ';
   setClass($('nw-show'), 'hide', news.pick);
+  setClass($('nw-mode'), 'hide', news.pick);
+  $('nw-mode').innerHTML = newsMode() === 'up' ? '&#8593; ТИТРИ' : '&#8592; РЯДОК';
   $('nw-close').innerHTML = news.pick ? '&#9664; НАЗАД' : 'ЗАКРИТИ';
   $('nw-note').innerHTML = news.pick ? 'ПІДСУМОК ПЕРЕРАХОВУЄТЬСЯ РАЗ НА КІЛЬКА ГОДИН, ЛИШЕ КОЛИ Є НОВІ ПОСТИ'
     : '&#10003; — ПОКАЗУВАТИ &#183; &#9650;&#9660; — ПОРЯДОК &#183; ПІДСУМОК — ПЕРЕД НОВИНАМИ';
@@ -779,7 +786,39 @@ function newsMsg(m) {
 }
 function newsStop() {
   var r = $('tk-run');
+  clearTimeout(news.timer);
   r.style.webkitAnimation = r.style.animation = 'none';
+  r.style.webkitTransition = r.style.transition = 'none';
+  setClass(r, 'tk-up', false);
+}
+// як показувати новини: 'up' — титри знизу вгору (типово), 'left' — біжучий рядок справа наліво
+function newsMode() { return news.cfg.mode === 'left' ? 'left' : 'up'; }
+function newsToggleMode() {
+  news.cfg.mode = newsMode() === 'up' ? 'left' : 'up';
+  store('news-channels', JSON.stringify(news.cfg));
+  renderNewsList();
+  if (news.on) { news.i = Math.max(0, news.i - 1); newsNext(); } // ту саму новину — вже в новому режимі
+}
+function newsY(r, y, anim) {
+  r.style.webkitTransition = anim ? '-webkit-transform ' + NEWS_UP_MOVE + 's ease-out' : 'none';
+  r.style.transition = anim ? 'transform ' + NEWS_UP_MOVE + 's ease-out' : 'none';
+  r.style.webkitTransform = r.style.transform = 'translate3d(0,' + y + 'px,0)';
+}
+// титри: текст на всю ширину, рядок за рядком виїжджає знизу, стоїть, поки читаєш, і йде вгору
+function newsUp(text) {
+  var r = $('tk-run'), vh = $('tk-view').offsetHeight;
+  setClass(r, 'tk-up', true);
+  r.innerHTML = esc(text);
+  var lh = 128, n = Math.max(1, Math.round(r.offsetHeight / lh)), top = Math.max(0, Math.round((vh - lh) / 2)), k = 0;
+  var hold = Math.max(1.6, text.length / n / NEWS_UP_CPS);
+  newsY(r, vh, false);
+  void r.offsetWidth; // зафіксувати початкове положення перед анімацією
+  function step() {
+    if (!news.on) return;
+    if (k < n) { newsY(r, top - k * lh, true); k++; news.timer = setTimeout(step, (NEWS_UP_MOVE + hold) * 1000); }
+    else { newsY(r, top - n * lh - 8, true); news.timer = setTimeout(newsNext, NEWS_UP_MOVE * 1000 + 150); }
+  }
+  step();
 }
 function newsNext() {
   if (!news.on) return;
@@ -793,6 +832,7 @@ function newsNext() {
   news.i++;
   var r = $('tk-run'), vw = $('tk-view').offsetWidth;
   newsStop();
+  if (newsMode() === 'up') { newsUp(it.text); return; }
   r.innerHTML = esc(it.text);
   var w = r.offsetWidth, name = 'tk' + (++news.n % 2), dur = Math.max(4, (w + vw) / NEWS_SPEED);
   $('tk-style').textContent =
@@ -801,7 +841,6 @@ function newsNext() {
   void r.offsetWidth; // перезапуск анімації
   r.style.webkitAnimation = r.style.animation = name + ' ' + dur.toFixed(1) + 's linear 1 forwards';
   // запасний таймер, якщо подія кінця анімації не прийде (вкладка у фоні тощо)
-  clearTimeout(news.timer);
   news.timer = setTimeout(newsNext, dur * 1000 + 1500);
 }
 function newsEnd() { clearTimeout(news.timer); news.timer = setTimeout(newsNext, 400); }
