@@ -75,8 +75,16 @@ function describe(st) {
 function batteryState(e, mon, raw) {
   var wh = parseFloat(env('BATTERY_WH', '0')), reserve = parseFloat(env('BATTERY_RESERVE', '10'));
   var socType = env('BATTERY_SOC', 'lifepo4').toLowerCase(), amps = e.battA;
-  if (raw) raw.battery = mon || null;
+  // монітору віримо, лише якщо він онлайн, його дані змінюються і напруга близька до інверторної
+  // (хмара Tuya віддає останні значення й з офлайн-пристрою — тоді заряд «застигає»)
   if (mon) {
+    var why = mon.online === false ? 'офлайн'
+      : Date.now() - mon.since > 60 * 60000 && Math.abs(e.battA || 0) >= 2 ? 'дані не змінюються ' + Math.round((Date.now() - mon.since) / 60000) + ' хв'
+      : e.battV && Math.abs(mon.voltage - e.battV) > 0.6 ? 'напруга ' + mon.voltage + ' В ≠ інвертор ' + e.battV + ' В' : '';
+    if (why) { mon.used = false; mon.why = why; e.battMonitor = why; }
+  }
+  if (raw) raw.battery = mon || null;
+  if (mon && !mon.why) {
     e.battVInverter = e.battV;
     e.battV = mon.voltage;
     // струм зі знаком (+ заряд, − розряд); якщо монітор знак не передає — напрям беремо з інвертора
@@ -84,7 +92,7 @@ function batteryState(e, mon, raw) {
     e.battA = Math.round(amps * 10) / 10;
     e.battBy = 'monitor';
   }
-  if (socType === 'monitor' && mon && mon.percent !== null) {
+  if (socType === 'monitor' && mon && !mon.why && mon.percent !== null) {
     e.socInverter = e.socEstimated ? null : e.soc; e.soc = Math.round(mon.percent); e.socEstimated = false; e.socBy = 'monitor';
   } else if (socType !== 'inverter' && socType !== 'monitor' && e.battV) {
     var v = soc.fromVoltage(e.battV, amps, socType, parseFloat(env('BATTERY_R', '0.005')));
