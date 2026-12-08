@@ -5,6 +5,7 @@
 var cfg = require('../lib/config');
 var dess = require('../lib/dessmonitor');
 var tuya = require('../lib/tuya');
+var poer = require('../lib/poer');
 
 var cache = { at: 0, data: null };
 var TTL = 60 * 1000; // хмара SmartESS оновлюється раз на 1–5 хв
@@ -62,13 +63,14 @@ module.exports = async function handler(req, res) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
   var dOpt = dessOpt(), tOpt = tuyaOpt(), devices = tuyaDevices();
-  var hasDess = !!(dOpt.user && dOpt.password), hasTuya = !!(tOpt.clientId && tOpt.secret && devices.length);
-  if (!hasDess && !hasTuya) return res.status(200).json({ configured: false });
+  var poerKey = env('POER_API_KEY', '').trim();
+  var hasDess = !!(dOpt.user && dOpt.password), hasTuya = !!(tOpt.clientId && tOpt.secret && devices.length), hasPoer = !!poerKey;
+  if (!hasDess && !hasTuya && !hasPoer) return res.status(200).json({ configured: false });
 
   var debug = q.debug === '1';
   if (!debug && cache.data && Date.now() - cache.at < TTL) return res.status(200).json(cache.data);
 
-  var out = { configured: true, energy: null, home: [], errors: [], at: Date.now() }, raw = {};
+  var out = { configured: true, hasEnergy: hasDess, energy: null, heat: [], home: [], errors: [], at: Date.now() }, raw = {};
   var jobs = [];
 
   if (hasDess) jobs.push(dess.read(dOpt).then(function (r) {
@@ -80,6 +82,11 @@ module.exports = async function handler(req, res) {
     delete e._src;
     out.energy = e;
   }).catch(function (err) { out.errors.push(err.message); }));
+
+  if (hasPoer) jobs.push(poer.read(poerKey).then(function (r) {
+    out.heat = r.devices;
+    if (debug) raw.poer = r.raw;
+  }).catch(function (err) { out.errors.push(err.message); out.heat = [{ name: '', error: true }]; }));
 
   if (hasTuya) devices.forEach(function (d) {
     jobs.push(tuya.status(tOpt, d.id).then(function (st) {
