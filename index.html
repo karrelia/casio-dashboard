@@ -241,16 +241,33 @@
     .portrait #look-overlay .lk-b { padding:18px 14px; }
 
     /* ── СТИЛІ ── клас на body: sk-lcd (РК-сегменти), sk-crt (кінескоп), sk-flat (плоский) */
-    .sk-crt .seg, .sk-flat .seg { font-family:'Plex','Courier New',monospace; font-weight:600; letter-spacing:-0.04em; }
     .sk-crt .ghost, .sk-flat .ghost { display:none; }
-    .sk-flat .watch { background-image:none; border-radius:4px; }
+    /* ПЛОСКИЙ: як сучасний інтерфейс iOS — тонкий пропорційний шрифт, заливки замість рамок, жодного світіння */
+    body.sk-flat, .sk-flat .mode-btn, .sk-flat input { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; }
+    .sk-flat .seg { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-weight:200; letter-spacing:-0.03em; }
+    .sk-flat .watch { background-image:none; border-radius:0; border-width:0; }
     .sk-flat .watch-inner { display:none; }
     .sk-flat .glow, .sk-flat .glow2 { text-shadow:none; }
-    .sk-flat .p-label { letter-spacing:0.2em; }
-    .sk-crt .watch { border-radius:26px;
-      background-image:repeating-linear-gradient(0deg,rgba(0,0,0,0.36) 0px,rgba(0,0,0,0.36) 2px,transparent 2px,transparent 4px),
-                       radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,0.6) 100%); }
-    .sk-crt .watch-inner { border-radius:21px; }
+    .sk-flat .bd { border-color:transparent; }
+    .sk-flat .p-label { letter-spacing:0.08em; font-weight:600; }
+    .sk-flat .mode-btn { border-radius:8px; border-width:0; }
+    .sk-flat #alert-chip, .sk-flat .en-chip, .sk-flat .inv { border-radius:6px; }
+    .sk-flat .blink { -webkit-animation:none; animation:none; opacity:1; }
+    /* КІНЕСКОП: старий монітор — товсті лінії розгортки, сильне світіння, кольорове розшарування,
+       темні опуклі краї, жирний моноширинний шрифт і смуга, що повільно пробігає згори вниз */
+    .sk-crt .seg { font-family:'Plex','Courier New',monospace; font-weight:600; letter-spacing:-0.04em; }
+    body.sk-crt { font-weight:600; }
+    .sk-crt .watch { border-radius:46px; border-width:6px;
+      background-image:repeating-linear-gradient(0deg,rgba(0,0,0,0.5) 0px,rgba(0,0,0,0.5) 2px,transparent 2px,transparent 5px),
+                       radial-gradient(ellipse at center,rgba(255,255,255,0.06) 0%,rgba(0,0,0,0) 45%,rgba(0,0,0,0.78) 100%); }
+    .sk-crt .watch-inner { border-radius:38px; border-width:3px; }
+    .pal-light.sk-crt .watch { background-image:repeating-linear-gradient(0deg,rgba(0,0,0,0.13) 0px,rgba(0,0,0,0.13) 2px,transparent 2px,transparent 5px),
+                       radial-gradient(ellipse at center,rgba(255,255,255,0.25) 0%,rgba(0,0,0,0) 45%,rgba(0,0,0,0.4) 100%); }
+    #crt-band { display:none; position:absolute; left:0; right:0; top:0; height:180px; pointer-events:none; opacity:0.5;
+      -webkit-animation:crtband 6s linear infinite; animation:crtband 6s linear infinite; }
+    .sk-crt #crt-band { display:block; }
+    @-webkit-keyframes crtband { from { -webkit-transform:translate3d(0,-200px,0); } to { -webkit-transform:translate3d(0,1100px,0); } }
+    @keyframes crtband { from { transform:translate3d(0,-200px,0); } to { transform:translate3d(0,1100px,0); } }
     /* світлі палітри: жовтий маркер тривоги темніший, щоб читався */
     .pal-light .lv-dot-yellow { color:#A07800; }
     #btn-radio { max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -315,6 +332,7 @@
     </div>
   </div>
 
+  <div id="crt-band"></div>
   <div id="night"></div>
 
   <div id="radio-overlay" class="col hide">
@@ -442,9 +460,24 @@ function themeCSS(c) {
     '#pass-overlay,#radio-overlay,#news-overlay,#look-overlay{background-color:'+c.screen+'}#pass-overlay input{border-color:'+c.dim+'}' +
     '.now-meta b,.ag-day.today{color:'+c.on+'}' +
     '.cell{border-color:'+c.dim+'}.cell.fill{background-color:'+c.on+'}' +
-    // кінескоп: люмінофор світиться весь, а не лише великі цифри
-    (c.light ? '' : '.sk-crt .on,.sk-crt .lbl{text-shadow:0 0 6px '+c.glow+'}.sk-crt .glow{text-shadow:0 0 14px '+c.glow+',0 0 3px '+c.on+'}' +
-                    '.sk-crt .glow2{text-shadow:0 0 22px '+c.glow+',0 0 54px '+c.glow+',0 0 4px '+c.on+'}');
+    crtCSS(c) + flatCSS(c);
+}
+// Кінескоп: світиться весь текст (люмінофор) і має червоно-синю облямівку — розшарування променів
+function crtCSS(c) {
+  var g = c.light ? 'rgba(0,0,0,0)' : c.glow, r = 'rgba(255,40,40,0.5)', b = 'rgba(40,150,255,0.5)';
+  return '.sk-crt .on,.sk-crt .dim,.sk-crt .lbl{text-shadow:1px 0 0 '+r+',-1px 0 0 '+b+',0 0 8px '+g+'}' +
+    '.sk-crt .glow{text-shadow:2px 0 0 '+r+',-2px 0 0 '+b+',0 0 16px '+g+',0 0 32px '+g+'}' +
+    '.sk-crt .glow2{text-shadow:4px 0 0 '+r+',-4px 0 0 '+b+',0 0 24px '+g+',0 0 60px '+g+'}' +
+    '.sk-crt .watch-inner{border-color:rgba(0,0,0,0.55)}' +
+    '#crt-band{background-image:linear-gradient(to bottom,rgba(0,0,0,0),'+(c.light ? 'rgba(255,255,255,0.6)' : c.glow)+',rgba(0,0,0,0))}';
+}
+// Плоский: заголовок і кнопки — суцільні плашки, без рамок
+function flatCSS(c) {
+  return '.sk-flat .header{background-color:'+c.off+'}' +
+    '.sk-flat .mode-btn{background-color:'+c.border+';color:'+c.on+'}.sk-flat .mode-btn.act{background-color:'+c.on+';color:'+c.screen+'}' +
+    '.sk-flat .p-label{color:'+c.dim+'}' +
+    '.sk-flat .forecast{background-color:'+c.off+'}' +
+    '.sk-flat .ticker{background-color:'+c.off+'}';
 }
 
 var state = { theme:'green', nightForced:null, wakeUntil:0, alert:null, alertWas:false, allClearUntil:0,
