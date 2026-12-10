@@ -54,6 +54,7 @@
     #alert-banner .ab-title { font-size:30px; font-weight:600; letter-spacing:0.06em; white-space:nowrap; }
     #alert-banner .ab-sub { font-size:19px; letter-spacing:0.1em; margin-left:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
     #alert-banner .ab-timer { font-size:34px; margin-left:auto; padding-left:14px; white-space:nowrap; }
+    #alert-banner .ab-menu { font-size:30px; line-height:1; margin-left:18px; padding:6px 0 6px 14px; border-left:1px solid; opacity:0.75; }
     .portrait #alert-banner .t-long { display:none; }
     /* рівень тривоги — справжніми кольорами, незалежно від теми */
     #alert-banner.lv-red, #alert-chip.lv-red { background-color:#E5302A; color:#FFFFFF; }
@@ -270,10 +271,11 @@
     </div>
   </div>
 
-  <div id="alert-banner" class="row inv hide" onclick="if (radio.want) openRadio();">
+  <div id="alert-banner" class="row inv hide" onclick="showMenu()">
     <div class="ab-title" id="ab-title"><span class="t-long">ПОВІТРЯНА </span>ТРИВОГА</div>
     <div class="ab-sub" id="ab-sub"></div>
     <div class="ab-timer seg" id="ab-timer"></div>
+    <div class="ab-menu">&#9776;</div>
   </div>
 
   <div class="top row bd">
@@ -493,6 +495,11 @@ function lookRender() {
          'onclick="setTheme(\'' + PALETTES[i][0] + '\')">' + (on ? '&#9679; ' : '') + PALETTES[i][1] + '</button>';
   }
   $('lk-pals').innerHTML = h;
+}
+function anyOverlay() {
+  var ids = ['radio-overlay', 'news-overlay', 'look-overlay'];
+  for (var i = 0; i < ids.length; i++) if (!hasClass($(ids[i]), 'hide')) return true;
+  return false;
 }
 function openLook() { setClass($('look-overlay'), 'hide', false); lookRender(); }
 function closeLook() { setClass($('look-overlay'), 'hide', true); }
@@ -1143,10 +1150,16 @@ function loadAlerts() {
     if (t0) state.alertFast = setTimeout(loadAlerts, 15000);
   });
 }
+// Дотик до банера тривоги на MENU_SEC секунд повертає звичайний заголовок з кнопками
+// (РАДІО, НОВИНИ, ВИГЛЯД, НІЧ); стан тривоги тоді видно в плашці зліва.
+var MENU_SEC = 20;
+function showMenu() { state.menuUntil = Date.now() + MENU_SEC * 1000; renderAlertTimer(); }
 function renderAlertTimer() {
   var a = state.alert, banner = $('alert-banner'), th = threatsOf(a), danger = !!(th && th.danger);
   var active = a && a.active, allClear = !active && !danger && Date.now() < state.allClearUntil;
-  var vis = !!(active || allClear || danger);
+  var menu = Date.now() < (state.menuUntil || 0) || anyOverlay();
+  if (menu && anyOverlay()) state.menuUntil = Date.now() + MENU_SEC * 1000; // після закриття вікна — ще трохи кнопок
+  var vis = !!(active || allClear || danger) && !menu;
   setClass(banner, 'hide', !vis);
   setClass($('header'), 'hide', vis); // банер стає на місце заголовка: прогноз і решта лишаються
   if (vis !== state.bannerVis) { state.bannerVis = vis; renderAgenda(); } // місце під події змінилось
