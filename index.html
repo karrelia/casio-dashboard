@@ -226,6 +226,32 @@
     #news-overlay .nw-mv { width:52px; height:44px; padding:0; font-size:20px; }
     .nw-name .nw-sub { font-size:13px; letter-spacing:0.12em; margin-top:3px; overflow:hidden; text-overflow:ellipsis; }
     #news-overlay .nw-mdl { width:110px; height:44px; padding:0; font-size:15px; letter-spacing:0.08em; }
+    /* ── ВИГЛЯД: вікно вибору ── */
+    #look-overlay { position:absolute; left:0; top:0; right:0; bottom:0; z-index:9; -webkit-justify-content:center; justify-content:center; -webkit-align-items:center; align-items:center; }
+    #look-overlay .rd-ctl { font-size:20px; padding:10px 30px; margin:14px 8px 0; }
+    .lk-prev { margin:14px 0 4px; height:112px; }
+    .lk-prev .seg { font-size:86px; }
+    .lk-prev-side { margin-left:26px; font-size:20px; letter-spacing:0.08em; line-height:1.5; }
+    .lk-cap { font-size:14px; letter-spacing:0.2em; margin:16px 0 6px; }
+    .lk-grid { width:92%; display:-webkit-flex; display:flex; -webkit-flex-wrap:wrap; flex-wrap:wrap; -webkit-justify-content:center; justify-content:center; }
+    #look-overlay .lk-b { margin:5px 6px; padding:14px 18px; font-size:17px; letter-spacing:0.08em; white-space:nowrap; }
+    #look-overlay .lk-pal { border-width:2px; min-width:150px; }
+    #look-overlay .lk-pal.act { border-width:4px; padding:12px 16px; }
+    .portrait #look-overlay .lk-b { padding:18px 14px; }
+
+    /* ── СТИЛІ ── клас на body: sk-lcd (РК-сегменти), sk-crt (кінескоп), sk-flat (плоский) */
+    .sk-crt .seg, .sk-flat .seg { font-family:'Plex','Courier New',monospace; font-weight:600; letter-spacing:-0.04em; }
+    .sk-crt .ghost, .sk-flat .ghost { display:none; }
+    .sk-flat .watch { background-image:none; border-radius:4px; }
+    .sk-flat .watch-inner { display:none; }
+    .sk-flat .glow, .sk-flat .glow2 { text-shadow:none; }
+    .sk-flat .p-label { letter-spacing:0.2em; }
+    .sk-crt .watch { border-radius:26px;
+      background-image:repeating-linear-gradient(0deg,rgba(0,0,0,0.36) 0px,rgba(0,0,0,0.36) 2px,transparent 2px,transparent 4px),
+                       radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,0.6) 100%); }
+    .sk-crt .watch-inner { border-radius:21px; }
+    /* світлі палітри: жовтий маркер тривоги темніший, щоб читався */
+    .pal-light .lv-dot-yellow { color:#A07800; }
     #btn-radio { max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   </style>
 </head>
@@ -239,10 +265,7 @@
     <div class="row">
       <button class="mode-btn" id="btn-radio" onclick="openRadio()">РАДІО</button>
       <button class="mode-btn" id="btn-news" onclick="openNews()">НОВИНИ</button>
-      <button class="mode-btn" id="btn-green" onclick="setTheme('green')">ЗЕЛ</button>
-      <button class="mode-btn" id="btn-blue"  onclick="setTheme('blue')">СИН</button>
-      <button class="mode-btn" id="btn-amber" onclick="setTheme('amber')">ЯНТ</button>
-      <button class="mode-btn" id="btn-mono"  onclick="setTheme('mono')">Ч/Б</button>
+      <button class="mode-btn" id="btn-look" onclick="openLook()">ВИГЛЯД</button>
       <button class="mode-btn" id="btn-night" onclick="toggleNight()">НІЧ</button>
     </div>
   </div>
@@ -320,6 +343,17 @@
     <div class="rd-note lbl" id="nw-note">&#10003; — ПОКАЗУВАТИ &#183; &#9650;&#9660; — ПОРЯДОК &#183; ПІДСУМОК — ПЕРЕД НОВИНАМИ</div>
   </div>
 
+  <div id="look-overlay" class="col hide">
+    <div class="rd-title on">&#9632; ВИГЛЯД</div>
+    <div class="lk-prev row" id="lk-prev"></div>
+    <div class="lk-cap lbl">СТИЛЬ</div>
+    <div class="lk-grid" id="lk-skins"></div>
+    <div class="lk-cap lbl">КОЛІР</div>
+    <div class="lk-grid" id="lk-pals"></div>
+    <div class="row"><button class="mode-btn rd-ctl" onclick="closeLook()">ЗАКРИТИ</button></div>
+    <div class="rd-note lbl">ЗМІНИ ДІЮТЬ ОДРАЗУ &#183; ВИБІР ЗБЕРІГАЄТЬСЯ НА ЦЬОМУ iPAD</div>
+  </div>
+
   <div id="pass-overlay" class="col hide">
     <div class="on" style="font-size:24px;letter-spacing:0.15em;">ПАРОЛЬ ДАШБОРДА</div>
     <div class="dim" style="font-size:14px;letter-spacing:0.1em;margin-top:6px;">ЗНАЧЕННЯ DASH_SECRET У VERCEL</div>
@@ -385,8 +419,14 @@ var THEMES = {
   green: { body:'#0A0A08', screen:'#141F0C', on:'#B8D870', off:'#1E2E10', dim:'#6A8A3A', border:'#3A5220', label:'#5A7A34', glow:'rgba(168,210,80,0.35)', scan:'rgba(0,0,0,0.22)' },
   blue:  { body:'#05080F', screen:'#0A1020', on:'#70B8FF', off:'#0E1E32', dim:'#3A6A9A', border:'#1A4070', label:'#30608F', glow:'rgba(80,160,255,0.35)', scan:'rgba(0,0,0,0.22)' },
   amber: { body:'#0B0704', screen:'#1A1006', on:'#FFB340', off:'#2E1E0A', dim:'#A06A20', border:'#5A3A12', label:'#8A5A1A', glow:'rgba(255,170,50,0.32)', scan:'rgba(0,0,0,0.22)' },
-  mono:  { body:'#050505', screen:'#0F0F0F', on:'#E2E2E2', off:'#1E1E1E', dim:'#7A7A7A', border:'#3A3A3A', label:'#6A6A6A', glow:'rgba(210,210,210,0.2)', scan:'rgba(0,0,0,0.28)' }
+  red:   { body:'#0A0302', screen:'#170604', on:'#FF6A4A', off:'#2C0E09', dim:'#A83C26', border:'#5E1C12', label:'#8E2E1C', glow:'rgba(255,90,60,0.32)', scan:'rgba(0,0,0,0.22)' },
+  mono:  { body:'#050505', screen:'#0F0F0F', on:'#E2E2E2', off:'#1E1E1E', dim:'#7A7A7A', border:'#3A3A3A', label:'#6A6A6A', glow:'rgba(210,210,210,0.2)', scan:'rgba(0,0,0,0.28)' },
+  // світлі: як справжній відбивний РК-екран годинника і як папір
+  casio: { body:'#23261E', screen:'#B3BB9A', on:'#161C0E', off:'#A2AA88', dim:'#454D32', border:'#6F785A', label:'#525B3C', glow:'rgba(0,0,0,0)', scan:'rgba(0,0,0,0.05)', light:1 },
+  paper: { body:'#BDB8AC', screen:'#F2EEE4', on:'#1C1B18', off:'#E0DBCE', dim:'#66625A', border:'#A39D90', label:'#857F73', glow:'rgba(0,0,0,0)', scan:'rgba(0,0,0,0)', light:1 }
 };
+var PALETTES = [['green','ЗЕЛЕНИЙ'],['blue','СИНІЙ'],['amber','БУРШТИН'],['red','ЧЕРВОНИЙ'],['mono','БІЛИЙ'],['casio','КЛАСИЧНИЙ РК'],['paper','ПАПІР']];
+var SKINS = [['lcd','РК-СЕГМЕНТИ'],['crt','КІНЕСКОП'],['flat','ПЛОСКИЙ']];
 
 function themeCSS(c) {
   return 'html,body{background:'+c.body+'}' +
@@ -397,9 +437,12 @@ function themeCSS(c) {
     '.inv{background-color:'+c.on+';color:'+c.screen+'}' +
     'svg.ic{stroke:'+c.on+'}svg.ic.dim{stroke:'+c.dim+'}' +
     '.mode-btn{color:'+c.dim+';border-color:'+c.off+'}.mode-btn.act{color:'+c.on+';border-color:'+c.dim+'}' +
-    '#pass-overlay,#radio-overlay,#news-overlay{background-color:'+c.screen+'}#pass-overlay input{border-color:'+c.dim+'}' +
+    '#pass-overlay,#radio-overlay,#news-overlay,#look-overlay{background-color:'+c.screen+'}#pass-overlay input{border-color:'+c.dim+'}' +
     '.now-meta b,.ag-day.today{color:'+c.on+'}' +
-    '.cell{border-color:'+c.dim+'}.cell.fill{background-color:'+c.on+'}';
+    '.cell{border-color:'+c.dim+'}.cell.fill{background-color:'+c.on+'}' +
+    // кінескоп: люмінофор світиться весь, а не лише великі цифри
+    (c.light ? '' : '.sk-crt .on,.sk-crt .lbl{text-shadow:0 0 6px '+c.glow+'}.sk-crt .glow{text-shadow:0 0 14px '+c.glow+',0 0 3px '+c.on+'}' +
+                    '.sk-crt .glow2{text-shadow:0 0 22px '+c.glow+',0 0 54px '+c.glow+',0 0 4px '+c.on+'}');
 }
 
 var state = { theme:'green', nightForced:null, wakeUntil:0, alert:null, alertWas:false, allClearUntil:0,
@@ -419,10 +462,40 @@ function setTheme(t) {
   if (!THEMES[t]) t = 'green';
   state.theme = t;
   $('theme-style').textContent = themeCSS(THEMES[t]);
-  var ids = ['green','blue','amber','mono'];
-  for (var i = 0; i < ids.length; i++) setClass($('btn-' + ids[i]), 'act', ids[i] === t);
+  setClass(document.body, 'pal-light', !!THEMES[t].light);
   store('casio-theme', t);
+  lookRender();
 }
+function setSkin(k) {
+  var ok = false;
+  for (var i = 0; i < SKINS.length; i++) { setClass(document.body, 'sk-' + SKINS[i][0], SKINS[i][0] === k); if (SKINS[i][0] === k) ok = true; }
+  if (!ok) { setSkin('lcd'); return; }
+  state.skin = k;
+  store('casio-skin', k);
+  lookRender();
+  setTimeout(renderAgenda, 50); // інша ширина цифр — перерахувати, що влазить
+}
+
+// ── ВИГЛЯД: стиль (як намальовано) × колір (палітра) ──
+function lookRender() {
+  if (!$('look-overlay') || hasClass($('look-overlay'), 'hide')) return;
+  var d = new Date(), i, h = '';
+  $('lk-prev').innerHTML = '<span class="glow2">' + segNum(pad(d.getHours()) + ':' + pad(d.getMinutes())) + '</span>' +
+    '<div class="lk-prev-side col"><span class="dim">' + DOW_L[d.getDay()] + '</span><span class="on">+12&#176;C</span><span class="inv" style="padding:0 8px">&#9835; РАДІО</span></div>';
+  for (i = 0; i < SKINS.length; i++)
+    h += '<button class="mode-btn lk-b' + (SKINS[i][0] === state.skin ? ' act' : '') + '" onclick="setSkin(\'' + SKINS[i][0] + '\')">' +
+         (SKINS[i][0] === state.skin ? '&#9679; ' : '') + SKINS[i][1] + '</button>';
+  $('lk-skins').innerHTML = h;
+  h = '';
+  for (i = 0; i < PALETTES.length; i++) {
+    var c = THEMES[PALETTES[i][0]], on = PALETTES[i][0] === state.theme;
+    h += '<button class="mode-btn lk-b lk-pal' + (on ? ' act' : '') + '" style="background-color:' + c.screen + ';color:' + c.on + ';border-color:' + (on ? THEMES[state.theme].on : c.border) + '" ' +
+         'onclick="setTheme(\'' + PALETTES[i][0] + '\')">' + (on ? '&#9679; ' : '') + PALETTES[i][1] + '</button>';
+  }
+  $('lk-pals').innerHTML = h;
+}
+function openLook() { setClass($('look-overlay'), 'hide', false); lookRender(); }
+function closeLook() { setClass($('look-overlay'), 'hide', true); }
 
 // ── Масштабування: макет у CSS-пікселях iPad 2 (1024×768), на інших екранах — пропорційно ──
 function fit() {
@@ -1376,6 +1449,7 @@ function renderHome() {
 
 // ── СТАРТ ──────────────────────────────────────────────────────
 setTheme(store('casio-theme') || 'green');
+setSkin(store('casio-skin') || 'lcd');
 fit();
 window.addEventListener('resize', function () { fit(); renderAgenda(); }, false);
 setTimeout(renderAgenda, 3000); // після завантаження шрифтів
