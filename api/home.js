@@ -8,6 +8,7 @@ var soc = require('../lib/soc');
 var poer = require('../lib/poer');
 var runtime = require('../lib/runtime');
 var tuyahome = require('../lib/tuyahome');
+var grid = require('../lib/grid');
 
 var cache = { at: 0, data: null };
 var TTL = 60 * 1000; // хмара SmartESS оновлюється раз на 1–5 хв
@@ -24,7 +25,8 @@ function dessOpt() {
 }
 function tuyaOpt() {
   return { clientId: env('TUYA_CLIENT_ID', ''), secret: env('TUYA_CLIENT_SECRET', ''),
-           endpoint: env('TUYA_ENDPOINT', 'https://openapi.tuyaeu.com').replace(/\/+$/, '') };
+           endpoint: env('TUYA_ENDPOINT', 'https://openapi.tuyaeu.com').replace(/\/+$/, ''),
+           gridSocket: env('GRID_SOCKET', '').trim() };
 }
 function tuyaDevices() { // "id1=СПАЛЬНЯ, id2=ЛІЧИЛЬНИК"
   return env('TUYA_DEVICES', '').split(',').map(function (s) {
@@ -135,6 +137,7 @@ module.exports = async function handler(req, res) {
   if (hasTuya) jobs.push(tuyahome.read(tOpt, devices, cfg.TZ, describe, tuyaWhy, debug).then(function (t) {
     out.home = t.home; out.meter = t.meter;
     if (t.battery && Date.now() - t.at < 15 * 60000) out.battMon = t.battery;
+    out.socket = t.socket || null;
     out.errors = out.errors.concat(t.errors || []);
     if (debug) { raw.tuya = t.raw; raw.tuyaEndpoint = t.endpoint; raw.meterDay = t.dayStat; raw.meterRun = t.mrun; raw.tuyaAt = new Date(t.at).toISOString(); }
   }).catch(function (err) { out.errors.push('Smart Life: ' + err.message); }));
@@ -142,6 +145,13 @@ module.exports = async function handler(req, res) {
   await Promise.all(jobs);
   if (out.energy) batteryState(out.energy, out.battMon, debug ? raw : null);
   delete out.battMon;
+  // мережа: є / вимкнено за розкладом / відключення — і з якого часу (рахує сервер, див. lib/grid.js)
+  if (out.energy) {
+    try { out.energy.grid = await grid.track(out.energy.gridOn, out.socket, env('GRID_SCHEDULE', ''), cfg.TZ); }
+    catch (err) { out.errors.push('Мережа: ' + err.message); }
+  }
+  if (debug) raw.grid = { socket: out.socket, schedule: env('GRID_SCHEDULE', ''), socketConf: env('GRID_SOCKET', '') };
+  delete out.socket;
   // облік роботи котла на сервері (якщо підключено сховище); інакше рахує сам iPad
   if (out.heat.length) {
     try { out.boiler = await runtime.current(out.heat, cfg.TZ); } catch (err) { out.errors.push(err.message); }
