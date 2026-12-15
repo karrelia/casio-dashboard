@@ -1385,11 +1385,18 @@ function boilerRun(id) { // рядок «ЗА ДОБУ 3:25 · ВЧОРА 5:10»
 
 function hm(sec) { var h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60; return h + ':' + pad(m); }
 
-function gridOffSince(on) { // час початку відключення переживає перезавантаження сторінки
-  if (on !== false) { state.offSince = 0; store('grid-off-since', ''); return 0; }
-  if (!state.offSince) state.offSince = +(store('grid-off-since') || 0) || Date.now();
-  store('grid-off-since', String(state.offSince));
-  return state.offSince;
+// Рядок «МЕРЕЖА». Стан і час початку рахує сервер (e.grid): він бачить і те, що сталося, поки iPad спав.
+//   on     — Є 231 В
+//   sched  — вхід вимкнено розеткою за розкладом (GRID_SCHEDULE): «РОЗКЛАД ДО 23:10»
+//   outage — справжнє відключення світла: «НЕМАЄ 2:15» (≈ — момент початку відомий неточно)
+function gridHTML(e) {
+  var g = e.grid, on = g ? g.state === 'on' : e.gridOn === true;
+  if (on) return '<span class="en-chip st-chip hm-idle on">Є</span>' + (e.gridV ? ' <small class="dim">' + Math.round(e.gridV) + ' В</small>' : '');
+  if (g && g.state === 'sched') return '<span class="en-chip st-chip hm-idle dim">РОЗКЛАД</span> <small class="dim">' +
+    (g.until ? 'ДО ' + esc(g.until) : hm((Date.now() + state.serverSkew - g.since) / 1000)) + '</small>';
+  if (g && g.state === 'outage') return '<span class="en-chip st-chip inv">НЕМАЄ</span> <span class="on">' + (g.approx ? '&#8776; ' : '') +
+    hm(Math.max(0, Date.now() + state.serverSkew - g.since) / 1000) + '</span>';
+  return e.gridOn === false ? '<span class="en-chip st-chip inv">НЕМАЄ</span>' : '<span class="dim">&#8212;</span>';
 }
 
 function renderHome() {
@@ -1409,11 +1416,7 @@ function renderHome() {
     }
     html += '<div class="en-rows grow col' + (((e.load !== null && e.load !== undefined) + (e.pv !== null && e.pv !== undefined) +
       (e.runtimeH !== undefined) + !!d.meter) >= 3 ? ' many' : '') + '">';
-    var since = gridOffSince(e.gridOn);
-    var grid = e.gridOn === true ? '<span class="en-chip st-chip hm-idle on">Є</span>' + (e.gridV ? ' <small class="dim">' + Math.round(e.gridV) + ' В</small>' : '')
-      : e.gridOn === false ? '<span class="en-chip st-chip inv">НЕМАЄ</span> <span class="on">' + hm((Date.now() - since) / 1000) + '</span>'
-      : '<span class="dim">—</span>';
-    html += '<div class="en-row row"><span class="en-k lbl">МЕРЕЖА</span><span class="en-v">' + grid + '</span></div>';
+    html += '<div class="en-row row"><span class="en-k lbl">МЕРЕЖА</span><span class="en-v">' + gridHTML(e) + '</span></div>';
     if (e.load !== null && e.load !== undefined) {
       html += '<div class="en-row row"><span class="en-k lbl">НАВАНТ.</span><span class="en-v on">' + (e.loadEstimated ? '&#8776; ' : '') + e.load + ' Вт</span></div>';
     }
@@ -1494,6 +1497,7 @@ function renderHome() {
 }
 
 // ── СТАРТ ──────────────────────────────────────────────────────
+store('grid-off-since', ''); // старий лічильник відключення на iPad — тепер час рахує сервер
 setTheme(store('casio-theme') || 'green');
 setSkin(store('casio-skin') || 'lcd');
 fit();
@@ -1511,6 +1515,8 @@ $('tk-run').addEventListener('animationend', newsEnd, false);
 setInterval(function () { if (news.on) loadNews(); }, 5 * 60 * 1000);
 if (store('news-mode') === '1') setNews(true);
 document.addEventListener('touchstart', function () {}, false);
+// iPad прокинувся / вкладка знову на екрані — одразу свіжі дані, а не через хвилину
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { loadPanel(); loadAlerts(); } }, false);
 </script>
 </body>
 </html>
