@@ -77,6 +77,8 @@ class HomeWidget : AppWidgetProvider() {
         private const val DEV_H = DEV * 1.3f
         private const val STATUS_H = 16f
         private const val KMIN = 0.7f
+        private const val LIST_MAX = 40f   // найбільший шрифт значень у списку
+        private const val LIST_LBL = 0.5f  // підпис у списку — частка шрифту значення
         // смуга тривоги: заголовок із таймером і рядок про ціль
         private const val ALERT = 20f
         private const val ALERT_SUB = 14f
@@ -131,11 +133,9 @@ class HomeWidget : AppWidgetProvider() {
             var nHeat = minOf(heat.size, 3)
             var nDev = minOf(devs.size, 4)
             var tileRows = (tiles.size + 1) / 2
-            fun kh(): Float {
-                val fixed = FIXED + (if (al != null) ALERT_FIX else 0f) + 15f * tileRows + (if (nHeat > 0) 19f else 0f) + (if (nDev > 0) 6f else 0f) + (if (warn.isNotEmpty()) 4f else 0f)
-                val grow = MAIN_H + (al?.let { ALERT_H + if (it.sub.isNotEmpty()) ALERT_SUB_H else 0f } ?: 0f) + tileRows * TILE_H + (if (nHeat > 0) HEAT_LBL else 0f) + nHeat * HEAT_H + nDev * DEV_H + (if (warn.isNotEmpty()) STATUS_H else 0f)
-                return (h - fixed) / grow
-            }
+            fun fixedH() = FIXED + (if (al != null) ALERT_FIX else 0f) + 15f * tileRows + (if (nHeat > 0) 19f else 0f) + (if (nDev > 0) 6f else 0f) + (if (warn.isNotEmpty()) 4f else 0f)
+            fun growH() = MAIN_H + (al?.let { ALERT_H + if (it.sub.isNotEmpty()) ALERT_SUB_H else 0f } ?: 0f) + tileRows * TILE_H + (if (nHeat > 0) HEAT_LBL else 0f) + nHeat * HEAT_H + nDev * DEV_H + (if (warn.isNotEmpty()) STATUS_H else 0f)
+            fun kh() = (h - fixedH()) / growH()
             // місця мало — ховаємо від найменш важливого: пристрої, котли, другий і перший ряд плиток
             // (тривогу не ховаємо ніколи)
             while (kh() < KMIN && nDev > 0) nDev--
@@ -159,6 +159,36 @@ class HomeWidget : AppWidgetProvider() {
             // плитки 2 × 3: підпис дрібно зверху, значення велике (одиниці — менші за цифри)
             val tileW = avail / 2f - 8f
             val tileSize = minOf(TILE * k, tiles.minOfOrNull { tileW / (units(it.getString(1)) * EM) } ?: TILE * k)
+
+            // ── вільна висота ── цифри вперлися в ширину, а висоти ще вдосталь (високий віджет):
+            // показники — списком на всю ширину з більшим шрифтом; решту місця ділять картки (вага 1 у розмітці)
+            var used = fixedH() + growH() * k
+            val inner = avail - 24f - 10f // поля картки й проміжок між підписом і значенням
+            val gridH = tileRows * (TILE_H * k + 15f)
+            // шрифт списку: не ширший за картку і щоб усі рядки влізли у висоту
+            val byH = if (tiles.isEmpty()) 0f else ((h - used + gridH) / tiles.size - 15f) / 1.25f
+            val listSize = minOf(LIST_MAX, byH, tiles.minOfOrNull { inner / (EM * (it.getString(0).length * LIST_LBL + units(it.getString(1)))) } ?: 0f)
+            val listH = tiles.size * (listSize * 1.25f + 15f)
+            val list = tiles.isNotEmpty() && tileRows == (tiles.size + 1) / 2 && listSize > tileSize * 1.2f && used - gridH + listH <= h
+            if (list) used += listH - gridH
+            // що лишилось — частково на більший шрифт температури (у межах ширини)
+            val spare = maxOf(0f, h - used)
+            val heatSize = if (nHeat > 0) minOf(LIST_MAX, HEAT * k + spare * 0.5f / (nHeat * 1.38f + 0.75f)) else HEAT * k
+            val listIds = listOf(R.id.lrow1, R.id.lrow2, R.id.lrow3, R.id.lrow4, R.id.lrow5, R.id.lrow6)
+            val labIds = listOf(R.id.llab1, R.id.llab2, R.id.llab3, R.id.llab4, R.id.llab5, R.id.llab6)
+            val valIds = listOf(R.id.lval1, R.id.lval2, R.id.lval3, R.id.lval4, R.id.lval5, R.id.lval6)
+            for (i in listIds.indices) {
+                if (list && i < tiles.size) {
+                    v.setTextViewText(labIds[i], tiles[i].getString(0))
+                    size(v, labIds[i], maxOf(11f, listSize * LIST_LBL))
+                    val sb = SpannableStringBuilder()
+                    value(sb, tiles[i].getString(1), ON)
+                    v.setTextViewText(valIds[i], sb)
+                    size(v, valIds[i], listSize)
+                    v.setViewVisibility(listIds[i], View.VISIBLE)
+                } else v.setViewVisibility(listIds[i], View.GONE)
+            }
+            if (list) tileRows = 0
             val tileIds = listOf(R.id.tile1, R.id.tile2, R.id.tile3, R.id.tile4, R.id.tile5, R.id.tile6)
             val rowIds = listOf(R.id.trow1, R.id.trow2, R.id.trow3)
             for (i in tileIds.indices) {
@@ -174,7 +204,7 @@ class HomeWidget : AppWidgetProvider() {
             for (r in rowIds.indices) v.setViewVisibility(rowIds[r], if (r < tileRows) View.VISIBLE else View.GONE)
 
             alert(c, v, al, k, avail)
-            block(v, R.id.heat, heat.take(nHeat), HEAT * k, avail - 16f, "ТЕМПЕРАТУРА В ПОМЕШКАННІ")
+            block(v, R.id.heat, heat.take(nHeat), heatSize, avail - 16f, "ТЕМПЕРАТУРА В ПОМЕШКАННІ")
             block(v, R.id.devices, devs.take(nDev), DEV * k, avail)
             v.setTextViewText(R.id.status, warn)
             size(v, R.id.status, 12f * minOf(k, 1.2f))

@@ -93,6 +93,11 @@ class WidgetRenderTest {
         shot("al-threat-4x3", data(sched), 337, 200, alert(false, threat = far))
         shot("al-danger-4x2", data(on), 337, 130, alert(false, threat = drone, danger = true))
         shot("al-near-4x2", data(on), 337, 130, alert(false, partial = "\"Лубенський район\""))
+        // високий віджет (як на телефоні: ≈ 337 × 500)
+        shot("tall-al", data(sched), 337, 500, alert(true, "yellow", far))
+        shot("tall", data(sched), 337, 500, alert(false))
+        shot("tall-dev", data(out, true), 337, 500, alert(false))
+        shot("mid-380", data(sched), 337, 380, alert(false))
         shot("al-clear-4x2", data(on), 337, 130, alert(false), System.currentTimeMillis() - 300_000)
     }
 }
