@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Дім</string>
+    <string name="widget_name">Дім: енергія і котел</string>
+    <string name="widget_desc">Мережа, заряд АКБ, навантаження, котел і пристрої Smart Life з дашборда</string>
+</resources>
