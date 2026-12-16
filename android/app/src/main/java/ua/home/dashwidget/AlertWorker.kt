@@ -12,14 +12,16 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Перевірка повітряної тривоги частіше, ніж дозволяє періодична робота (15 хв):
- * кожен запуск ставить наступний — через 2 хв, якщо тривога чи ціль поруч, інакше через 5 хв.
+ * кожен запуск ставить наступний — через 2 хв, якщо тривога, ціль поруч чи немає світла, інакше через 5 хв.
+ * Заодно перемальовує віджет, щоб тривалість («41 хв») була свіжою.
  * У глибокому сні телефона (Doze) Android може відкладати запуски до найближчого «вікна».
  */
 class AlertWorker(c: Context, p: WorkerParameters) : Worker(c, p) {
     override fun doWork(): Result {
         val c = applicationContext
-        if (Store.refreshAlert(c)) HomeWidget.renderAll(c)
-        next(c, if (HomeWidget.alertHot(c)) FAST else CALM)
+        Store.refreshAlert(c)
+        HomeWidget.renderAll(c) // і без нових даних: оновити тривалість тривоги й відключення
+        next(c, if (HomeWidget.alertHot(c) || HomeWidget.outage(c)) FAST else CALM)
         return Result.success()
     }
 

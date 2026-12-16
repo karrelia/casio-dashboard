@@ -9,7 +9,6 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
-import android.os.SystemClock
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -235,6 +234,10 @@ class HomeWidget : AppWidgetProvider() {
 
         private fun shortPlace(s: String) = s.replace(" область", " обл.").replace(" район", " р-н").uppercase()
 
+        /** Немає світла (справжнє відключення) — тривалість оновлювати частіше. */
+        fun outage(c: Context): Boolean =
+            Store.data(c)?.optJSONObject("energy")?.optJSONObject("grid")?.optString("state") == "outage"
+
         /** Тривога або ціль поруч — тоді перевіряти частіше (AlertWorker). */
         fun alertHot(c: Context): Boolean {
             val a = Store.alert(c) ?: return false
@@ -250,8 +253,8 @@ class HomeWidget : AppWidgetProvider() {
             listOf(R.id.alert_title, R.id.alert_timer, R.id.alert_since, R.id.alert_sub).forEach { v.setTextColor(it, al.fg) }
             v.setTextViewText(R.id.alert_title, al.title)
             if (al.since != null) {
-                val ago = System.currentTimeMillis() - al.since
-                v.setChronometer(R.id.alert_timer, SystemClock.elapsedRealtime() - maxOf(0L, ago), null, true)
+                val sb = SpannableStringBuilder(); value(sb, dur(System.currentTimeMillis() - al.since), al.fg)
+                v.setTextViewText(R.id.alert_timer, sb)
                 v.setViewVisibility(R.id.alert_timer, View.VISIBLE)
             } else v.setViewVisibility(R.id.alert_timer, View.GONE)
             v.setTextViewText(R.id.alert_since, al.sinceText)
@@ -260,7 +263,7 @@ class HomeWidget : AppWidgetProvider() {
             v.setViewVisibility(R.id.alert_sub, if (al.sub.isNotEmpty()) View.VISIBLE else View.GONE)
             // ширина смуги: заголовок + таймер (до 0:00:00) + «з 14:05» дрібніше
             val inner = avail - 18f
-            val line = units(al.title) + (if (al.since != null) 7f + 1.2f else 0f) + (if (al.sinceText.isNotEmpty()) units(al.sinceText) * 0.65f + 1f else 0f)
+            val line = units(al.title) + (if (al.since != null) units(dur(System.currentTimeMillis() - al.since)) + 1.2f else 0f) + (if (al.sinceText.isNotEmpty()) units(al.sinceText) * 0.65f + 1f else 0f)
             val big = minOf(ALERT * k, inner / (line * EM))
             listOf(R.id.alert_title, R.id.alert_timer).forEach { size(v, it, big) }
             size(v, R.id.alert_since, big * 0.65f)
@@ -287,13 +290,22 @@ class HomeWidget : AppWidgetProvider() {
         }
 
         /** Головний рядок (заряд + мережа + АКБ): ширина в dp при масштабі k. */
-        private class Main(val soc: String, val chip: String, val extra: String, val batt: String) {
+        private class Main(val soc: String, val chip: String, val extra: String, val batt: String, val extraSize: Float = EXTRA) {
             fun width(k: Float, label: Boolean): Float {
                 val left = soc.length * EM * SOC * k + 22f * k + 14f
-                val grid = (if (label) 7 * EM * 12f * k else 0f) + chip.length * 0.7f * CHIP * k + 10f + 6f + units(extra) * EM * EXTRA * k
+                val grid = (if (label) 7 * EM * 12f * k else 0f) + chip.length * 0.7f * CHIP * k + 10f + 6f + units(extra) * EM * extraSize * k
                 val batt = batt.length * EM * EXTRA * k
                 return left + maxOf(grid, batt)
             }
+        }
+
+        /**
+         * Тривалість текстом: «3 хв», «1 год 05 хв». Не Chronometer: деякі оболонки (Xiaomi) рахують його
+         * за іншим годинником, ніж Android, і показують дурниці на кшталт «-239:18:46».
+         */
+        fun dur(ms: Long): String {
+            val m = maxOf(0L, ms) / 60_000
+            return if (m < 60) "$m хв" else "${m / 60} год ${String.format(Locale.US, "%02d", m % 60)} хв"
         }
 
         /** Ширина рядка в «знаках»: букви (підписи, одиниці) показуються дрібніше. */
@@ -382,17 +394,19 @@ class HomeWidget : AppWidgetProvider() {
                     chipText = if (g.optBoolean("approx")) "НЕМАЄ ≈" else "НЕМАЄ"
                     chip(v, chipText, R.drawable.chip_outage, Color.WHITE)
                     if (!g.isNull("since")) {
-                        // таймер іде сам, без оновлень: відлік від початку відключення
-                        val ago = System.currentTimeMillis() - (g.getLong("since") + skew)
-                        v.setChronometer(R.id.grid_timer, SystemClock.elapsedRealtime() - maxOf(0L, ago), null, true)
+                        // тривалість текстом; віджет перемальовується щокілька хвилин (AlertWorker)
+                        val t = dur(System.currentTimeMillis() - (g.getLong("since") + skew))
+                        val sb = SpannableStringBuilder(); value(sb, t, ON)
+                        v.setTextViewText(R.id.grid_timer, sb)
                         v.setViewVisibility(R.id.grid_timer, View.VISIBLE)
-                        width = "00:00:00" // таймер займає стільки ж
+                        width = t
                     }
                 }
                 else -> chip(v, chipText, R.drawable.chip_sched, DIM)
             }
             v.setTextViewText(R.id.grid_extra, extra)
-            return Main(soc, chipText, if (width.isNotEmpty()) width else extra, b.toString())
+            // тривалість відключення — шрифтом чипа (CHIP), решта — EXTRA
+            return if (width.isNotEmpty()) Main(soc, chipText, width, b.toString(), CHIP) else Main(soc, chipText, extra, b.toString())
         }
 
         private fun chip(v: RemoteViews, text: String, bg: Int, color: Int) {

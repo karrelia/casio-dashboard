@@ -96,7 +96,7 @@
                     android:text="⚠ ТРИВОГА"
                     android:textColor="#FFFFFF"
                     android:textSize="20sp" />
-                <Chronometer
+                <TextView
                     android:id="@+id/alert_timer"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -196,7 +196,7 @@
                         android:text="—"
                         android:textColor="@color/on"
                         android:textSize="14sp" />
-                    <Chronometer
+                    <TextView
                         android:id="@+id/grid_timer"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
