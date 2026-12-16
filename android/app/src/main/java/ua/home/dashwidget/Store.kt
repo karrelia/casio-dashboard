@@ -50,6 +50,36 @@ object Store {
         }
     }
 
+    /** Остання відповідь /api/alerts (повітряна тривога) і коли її отримано. */
+    fun alert(c: Context): JSONObject? = p(c).getString("alert", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+    fun alertAt(c: Context): Long = p(c).getLong("alertAt", 0)
+    /** Коли тривога скінчилась (для «ВІДБІЙ»), 0 — якщо не було. */
+    fun clearAt(c: Context): Long = p(c).getLong("clearAt", 0)
+
+    /** Тривога — окремий легкий запит (публічний /api/alerts, без пароля), щоб перевіряти її частіше. */
+    fun refreshAlert(c: Context): Boolean {
+        val base = url(c)
+        if (base.isEmpty()) return false
+        return try {
+            val conn = URL((if (base.startsWith("http")) base else "https://$base") + "/api/alerts").openConnection() as HttpURLConnection
+            conn.connectTimeout = 10_000
+            conn.readTimeout = 20_000
+            conn.setRequestProperty("Accept", "application/json")
+            if (conn.responseCode != 200) return false
+            val text = conn.inputStream.bufferedReader().use { it.readText() }
+            val json = JSONObject(text)
+            if (json.has("error")) return false
+            val was = alert(c)?.optBoolean("active") == true
+            val e = p(c).edit().putString("alert", text).putLong("alertAt", System.currentTimeMillis())
+            if (json.optBoolean("active")) e.putLong("clearAt", 0)
+            else if (was) e.putLong("clearAt", System.currentTimeMillis())
+            e.apply()
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     private fun fail(c: Context, msg: String): String {
         p(c).edit().putString("error", msg).putLong("errorAt", System.currentTimeMillis()).apply()
         return msg

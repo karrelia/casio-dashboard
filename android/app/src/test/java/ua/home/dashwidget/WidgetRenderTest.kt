@@ -38,10 +38,19 @@ class WidgetRenderTest {
        "devices":${if (devices) """[{"name":"Бойлер","text":"ВКЛ · 1520 Вт","error":false},{"name":"Кухня","text":"21.4° · 45%","error":false}]""" else "[]"},
        "errors":0}"""
 
-    private fun shot(name: String, json: String, wDp: Int, hDp: Int) {
+    private fun alert(active: Boolean, level: String? = null, threat: String = "", danger: Boolean = false, partial: String = "") = """
+      {"active":$active,"since":${if (active) System.currentTimeMillis() - 2_460_000 else null},"level":${if (level == null) "null" else "\"$level\""},
+       "partial":[$partial],"place":"Миргородський район","source":"neptun.in.ua","now":${System.currentTimeMillis()},
+       "threats":{"radius":20,"watch":60,"danger":$danger,"list":[$threat]}}"""
+    private val drone = """{"id":"a","type":"uav","label":"БпЛА","km":12,"dir":"ПН-СХ","toward":true,"count":2,"place":"","approx":false,"dest":false}"""
+    private val far = """{"id":"b","type":"uav","label":"БпЛА","km":41,"dir":"ПД","toward":false,"count":1,"place":"","approx":false,"dest":false}"""
+
+    private fun shot(name: String, json: String, wDp: Int, hDp: Int, al: String? = null, clearAt: Long = 0) {
         c.getSharedPreferences("home", Context.MODE_PRIVATE).edit()
             .putString("url", "https://example.vercel.app").putString("data", json)
-            .putLong("dataAt", System.currentTimeMillis()).apply()
+            .putLong("dataAt", System.currentTimeMillis())
+            .putString("alert", al).putLong("alertAt", if (al != null) System.currentTimeMillis() else 0)
+            .putLong("clearAt", clearAt).apply()
         val mgr = AppWidgetManager.getInstance(c)
         val sh = shadowOf(mgr)
         val id = sh.createWidget(HomeWidget::class.java, R.layout.widget_home)
@@ -52,14 +61,14 @@ class WidgetRenderTest {
         val view: View = sh.getViewFor(id)
         val d = c.resources.displayMetrics.density
         val w = (wDp * d).toInt(); val h = (hDp * d).toInt()
-        val frame = FrameLayout(c); frame.setBackgroundColor(Color.parseColor("#3C4A5C"))
+        val frame = FrameLayout(c); frame.setBackgroundColor(Color.parseColor("#202428"))
         (view.parent as? android.view.ViewGroup)?.removeView(view)
         frame.addView(view, FrameLayout.LayoutParams(w, h))
         frame.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
         frame.layout(0, 0, w, h)
         fun dp(rid: Int) = view.findViewById<View>(rid)?.let { if (it.visibility == View.VISIBLE) Math.round(it.height / d) else -1 } ?: -2
         val soc = view.findViewById<android.widget.TextView>(R.id.soc).textSize / d
-        println("SIZE $name soc=${soc} k=${soc / 56f} main=${dp(R.id.soc)} trow1=${dp(R.id.trow1)} trow2=${dp(R.id.trow2)} heat=${dp(R.id.heat)} dev=${dp(R.id.devices)} title=${dp(R.id.btn_refresh)} rootH=${Math.round(view.height / d)}")
+        println("SIZE $name soc=${soc} k=${soc / 56f} main=${dp(R.id.soc)} trow1=${dp(R.id.trow1)} trow2=${dp(R.id.trow2)} heat=${dp(R.id.heat)} dev=${dp(R.id.devices)} title=${dp(R.id.btn_refresh)} alert=${dp(R.id.alert)} rootH=${Math.round(view.height / d)}")
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         frame.draw(Canvas(bmp))
         val out = File("build/widget-$name.png"); out.parentFile?.mkdirs()
@@ -71,10 +80,19 @@ class WidgetRenderTest {
         val sched = """{"state":"sched","since":$now,"approx":false,"until":"23:10","volts":null}"""
         val out = """{"state":"outage","since":${now - 8_100_000},"approx":false,"until":null,"volts":null}"""
         val on = """{"state":"on","since":$now,"approx":false,"until":null,"volts":231}"""
-        shot("sched-4x3", data(sched), 337, 200)       // як на телефоні зі знімка
+        shot("sched-4x3", data(sched), 337, 200, alert(false))       // як на телефоні зі знімка
         shot("outage-4x3", data(out), 337, 200)
         shot("on-4x2", data(on), 337, 130)
         shot("on-4x4-dev", data(on, true), 337, 290)
         shot("outage-small", data(out), 250, 110)
+        // тривога
+        shot("al-red-4x3", data(out), 337, 200, alert(true, "red", drone, true))
+        shot("al-yellow-4x3", data(on), 337, 200, alert(true, "yellow"))
+        shot("al-plain-4x4", data(on, true), 337, 290, alert(true))
+        shot("al-red-small", data(out), 250, 110, alert(true, "red", drone, true))
+        shot("al-threat-4x3", data(sched), 337, 200, alert(false, threat = far))
+        shot("al-danger-4x2", data(on), 337, 130, alert(false, threat = drone, danger = true))
+        shot("al-near-4x2", data(on), 337, 130, alert(false, partial = "\"Лубенський район\""))
+        shot("al-clear-4x2", data(on), 337, 130, alert(false), System.currentTimeMillis() - 300_000)
     }
 }
