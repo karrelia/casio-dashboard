@@ -82,6 +82,13 @@ class HomeWidget : AppWidgetProvider() {
         // смуга тривоги: заголовок із таймером і рядок про ціль
         private const val ALERT = 20f
         private const val ALERT_SUB = 14f
+        /** Ширина звичайного тексту в частках розміру шрифту (виміряно на sans-serif-medium). */
+        private fun tw(s: String): Float = s.fold(0f) { a, ch -> a + when {
+            ch == ' ' || ch == '·' -> 0.24f
+            Character.isUpperCase(ch) -> 0.58f
+            Character.isDigit(ch) -> 0.5f
+            else -> 0.44f
+        } } * 1.2f // виміряно на рендері: так рядок точно не переноситься
         private const val ALERT_FIX = 14f  // відступи й поля смуги
         private const val ALERT_H = ALERT * 1.3f
         private const val ALERT_SUB_H = ALERT_SUB * 1.3f
@@ -163,17 +170,35 @@ class HomeWidget : AppWidgetProvider() {
             // ── вільна висота ── цифри вперлися в ширину, а висоти ще вдосталь (високий віджет):
             // показники — списком на всю ширину з більшим шрифтом; решту місця ділять картки (вага 1 у розмітці)
             var used = fixedH() + growH() * k
+            // подробиці (лише коли є місце, не стискаючи плиток): спершу тривога, потім температура
+            var det: AlertDetail? = null
+            al?.let { a ->
+                // назви населених пунктів біля цілей — лише якщо рядки від них не дрібнішають
+                val dd = alertDetail(a, (avail - 18f) / (ALERT_SUB * k))
+                val extra = (dd.count - (if (a.sub.isNotEmpty()) 1f else 0f)) * ALERT_SUB_H * k
+                if (used + extra <= h) { det = dd; used += extra }
+            }
+            var hd: HeatDetail? = null
+            var heatBig = 0f
+            val heatInfo = 13f * minOf(k, 1.2f)
+            if (nTherm == 1 && nHeat == 1) {
+                val x = heatDetail(heatArr!!.getJSONObject(0))
+                val big = minOf(56f, (avail - 34f - x.widest * 0.55f * heatInfo) / (x.big.length * 0.58f))
+                val detH = 16f + maxOf(big * 1.2f, x.lines * heatInfo * 1.38f)
+                val compactH = (HEAT_LBL + HEAT_H) * k
+                if (big >= HEAT * k * 1.3f && used + detH - compactH <= h) { hd = x; heatBig = big; used += detH - compactH }
+            }
             val inner = avail - 24f - 10f // поля картки й проміжок між підписом і значенням
             val gridH = tileRows * (TILE_H * k + 15f)
             // шрифт списку: не ширший за картку і щоб усі рядки влізли у висоту
             val byH = if (tiles.isEmpty()) 0f else ((h - used + gridH) / tiles.size - 15f) / 1.25f
             val listSize = minOf(LIST_MAX, byH, tiles.minOfOrNull { inner / (EM * (it.getString(0).length * LIST_LBL + units(it.getString(1)))) } ?: 0f)
             val listH = tiles.size * (listSize * 1.25f + 15f)
-            val list = tiles.isNotEmpty() && tileRows == (tiles.size + 1) / 2 && listSize > tileSize * 1.2f && used - gridH + listH <= h
+            val list = tiles.isNotEmpty() && tileRows == (tiles.size + 1) / 2 && listSize >= tileSize && used - gridH + listH <= h
             if (list) used += listH - gridH
             // що лишилось — частково на більший шрифт температури (у межах ширини)
             val spare = maxOf(0f, h - used)
-            val heatSize = if (nHeat > 0) minOf(LIST_MAX, HEAT * k + spare * 0.5f / (nHeat * 1.38f + 0.75f)) else HEAT * k
+            val heatSize = if (nHeat > 0 && hd == null) minOf(LIST_MAX, HEAT * k + spare * 0.5f / (nHeat * 1.38f + 0.75f)) else HEAT * k
             val listIds = listOf(R.id.lrow1, R.id.lrow2, R.id.lrow3, R.id.lrow4, R.id.lrow5, R.id.lrow6)
             val labIds = listOf(R.id.llab1, R.id.llab2, R.id.llab3, R.id.llab4, R.id.llab5, R.id.llab6)
             val valIds = listOf(R.id.lval1, R.id.lval2, R.id.lval3, R.id.lval4, R.id.lval5, R.id.lval6)
@@ -203,8 +228,23 @@ class HomeWidget : AppWidgetProvider() {
             }
             for (r in rowIds.indices) v.setViewVisibility(rowIds[r], if (r < tileRows) View.VISIBLE else View.GONE)
 
-            alert(c, v, al, k, avail)
-            block(v, R.id.heat, heat.take(nHeat), heatSize, avail - 16f, "ТЕМПЕРАТУРА В ПОМЕШКАННІ")
+            alert(c, v, al, k, avail, det)
+            val hdd = hd
+            if (hdd != null) {
+                v.setTextViewText(R.id.heat_text, SpannableStringBuilder().also { add(it, "ТЕМПЕРАТУРА В ПОМЕШКАННІ", LABEL) })
+                size(v, R.id.heat_text, 12f * minOf(k, 1.2f))
+                v.setViewVisibility(R.id.heat_text, View.VISIBLE)
+                v.setTextViewText(R.id.heat_big, hdd.big)
+                size(v, R.id.heat_big, heatBig)
+                v.setTextViewText(R.id.heat_info, hdd.info)
+                size(v, R.id.heat_info, heatInfo)
+                v.setViewVisibility(R.id.heat_row, View.VISIBLE)
+                v.setViewVisibility(R.id.heat, View.VISIBLE)
+            } else {
+                v.setViewVisibility(R.id.heat_row, View.GONE)
+                block(v, R.id.heat_text, heat.take(nHeat), heatSize, avail - 16f, "ТЕМПЕРАТУРА В ПОМЕШКАННІ")
+                v.setViewVisibility(R.id.heat, if (nHeat > 0) View.VISIBLE else View.GONE)
+            }
             block(v, R.id.devices, devs.take(nDev), DEV * k, avail)
             v.setTextViewText(R.id.status, warn)
             size(v, R.id.status, 12f * minOf(k, 1.2f))
@@ -213,10 +253,59 @@ class HomeWidget : AppWidgetProvider() {
         }
 
         /** Що показати про тривогу: смугу (Alert) або null — тоді коротко в заголовку. */
-        private class Alert(val bg: Int, val fg: Int, val title: String, val since: Long?, val sinceText: String, val sub: String) {
+        private class Alert(val bg: Int, val fg: Int, val title: String, val since: Long?, val sinceText: String, val sub: String,
+                            val src: JSONObject, val got: Long, val stale: Boolean) {
             /** Без другого рядка; для цілі без тривоги — відстань переходить у заголовок. */
-            fun short() = if (since == null && sinceText.isEmpty()) Alert(bg, fg, "$title $sub".substringBefore(" · "), null, "", "")
-                          else Alert(bg, fg, title, since, sinceText, "")
+            fun short() = if (since == null && sinceText.isEmpty()) Alert(bg, fg, "$title $sub".substringBefore(" · "), null, "", "", src, got, stale)
+                          else Alert(bg, fg, title, since, sinceText, "", src, got, stale)
+        }
+
+        /** Подробиці для смуги, коли віджет високий: заголовок з рівнем, район, до 3 цілей, підсумок. */
+        private class AlertDetail(val title: String, val lines: List<String>, val foot: String) {
+            val count get() = lines.size + (if (foot.isNotEmpty()) 0.85f else 0f)
+        }
+
+        /** [maxW] — ширина смуги в частках розміру шрифту (див. tw). */
+        private fun alertDetail(al: Alert, maxW: Float): AlertDetail {
+            val a = al.src
+            val th = a.optJSONObject("threats")
+            val list = if (al.stale) null else th?.optJSONArray("list")
+            val n = list?.length() ?: 0
+            val lines = ArrayList<String>()
+            val title: String
+            if (a.optBoolean("active")) {
+                val lvl = a.optString("level")
+                title = when (lvl) { "red" -> "⚠ ЧЕРВОНА ТРИВОГА"; "yellow" -> "⚠ ЖОВТА ТРИВОГА"; else -> "⚠ ПОВІТРЯНА ТРИВОГА" }
+                lines.add(shortPlace(a.optString("place")) + when (lvl) { "red" -> " · ракети, в укриття"; "yellow" -> " · загроза дронів"; else -> "" })
+            } else {
+                title = if (n > 1) "⚠ ЦІЛІ ПОРУЧ" else "⚠ ЦІЛЬ ПОРУЧ"
+                lines.add("офіційної тривоги немає")
+            }
+            if (al.stale) lines.add("дані від " + hhmm.format(Date(al.got)))
+            for (i in 0 until minOf(n, 3)) lines.add(threatFull(list!!.getJSONObject(i), maxW))
+            val watch = th?.optInt("watch", 60) ?: 60
+            val radius = th?.optInt("radius", 20) ?: 20
+            val src = a.optString("source").substringBefore('.').uppercase()
+            val foot = when {
+                al.stale -> ""
+                n == 0 -> "цілей у радіусі $watch км немає" + (if (src.isNotEmpty()) " · $src" else "")
+                else -> "у радіусі $watch км: ${if (n >= 5) "5+" else n.toString()} ${plural(n, "ціль", "цілі", "цілей")} · ближче $radius км: ${th?.optInt("close") ?: 0}" +
+                    (if (src.isNotEmpty()) " · $src" else "")
+            }
+            return AlertDetail(title, lines, foot)
+        }
+
+        /** Ціль повністю: «БпЛА ×2 · 31 км ПН-СХ · курсом на нас · Гадяч». */
+        private fun threatFull(t: JSONObject, maxW: Float): String {
+            val s = threatText(t, true)
+            val place = t.optString("place")
+            // назва місця — лише якщо рядок від неї не вийде за ширину смуги
+            return if (place.isNotEmpty() && !t.optBoolean("dest") && tw("$s · $place") <= maxW) "$s · $place" else s
+        }
+
+        private fun plural(n: Int, one: String, few: String, many: String): String {
+            val m10 = n % 10; val m100 = n % 100
+            return if (m10 == 1 && m100 != 11) one else if (m10 in 2..4 && m100 !in 12..14) few else many
         }
 
         private const val STALE = 20 * 60_000L
@@ -240,14 +329,14 @@ class HomeWidget : AppWidgetProvider() {
                     else -> shortPlace(a.optString("place"))
                 }
                 return Alert(if (yellow) R.drawable.alert_yellow else R.drawable.alert_red, if (yellow) INK else Color.WHITE,
-                    "⚠ ТРИВОГА", since, if (since != null) "з " + hhmm.format(Date(since)) else "", sub)
+                    "⚠ ТРИВОГА", since, if (since != null) "з " + hhmm.format(Date(since)) else "", sub, a, got, stale)
             }
             if (t0 == null) return null
             // офіційної тривоги немає, але ціль у межах THREAT_WATCH_KM; ближче THREAT_RADIUS_KM — жовта заливка
             val danger = th.optBoolean("danger")
             return Alert(if (danger) R.drawable.alert_yellow else R.drawable.card, if (danger) INK else YELLOW,
                 "⚠ " + t0.optString("label", "ЦІЛЬ") + (if (t0.optInt("count") > 1) " ×" + t0.optInt("count") else ""),
-                null, "", threatText(t0, false))
+                null, "", threatText(t0, false), a, got, stale)
         }
 
         /** Ціль коротко: «БпЛА ×2 · 12 км ПН-СХ · курсом на нас» (без назви — якщо вона вже в заголовку). */
@@ -275,13 +364,13 @@ class HomeWidget : AppWidgetProvider() {
             return a.optBoolean("active") || (list != null && list.length() > 0)
         }
 
-        private fun alert(c: Context, v: RemoteViews, al: Alert?, k: Float, avail: Float) {
+        private fun alert(c: Context, v: RemoteViews, al: Alert?, k: Float, avail: Float, det: AlertDetail? = null) {
             header(c, v, al != null)
             if (al == null) { v.setViewVisibility(R.id.alert, View.GONE); return }
             v.setViewVisibility(R.id.alert, View.VISIBLE)
             v.setInt(R.id.alert, "setBackgroundResource", al.bg)
             listOf(R.id.alert_title, R.id.alert_timer, R.id.alert_since, R.id.alert_sub).forEach { v.setTextColor(it, al.fg) }
-            v.setTextViewText(R.id.alert_title, al.title)
+            v.setTextViewText(R.id.alert_title, det?.title ?: al.title)
             if (al.since != null) {
                 val sb = SpannableStringBuilder(); value(sb, dur(System.currentTimeMillis() - al.since), al.fg)
                 v.setTextViewText(R.id.alert_timer, sb)
@@ -289,15 +378,30 @@ class HomeWidget : AppWidgetProvider() {
             } else v.setViewVisibility(R.id.alert_timer, View.GONE)
             v.setTextViewText(R.id.alert_since, al.sinceText)
             v.setViewVisibility(R.id.alert_since, if (al.sinceText.isNotEmpty()) View.VISIBLE else View.GONE)
-            v.setTextViewText(R.id.alert_sub, al.sub)
-            v.setViewVisibility(R.id.alert_sub, if (al.sub.isNotEmpty()) View.VISIBLE else View.GONE)
+            if (det != null) {
+                // кілька рядків: район і рівень, цілі, дрібніше — підсумок
+                val sb = SpannableStringBuilder()
+                det.lines.forEachIndexed { i, l -> if (i > 0) sb.append("\n"); sb.append(l) }
+                if (det.foot.isNotEmpty()) {
+                    val st = sb.length
+                    sb.append("\n").append(det.foot)
+                    sb.setSpan(RelativeSizeSpan(0.82f), st, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    sb.setSpan(TypefaceSpan("sans-serif"), st, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                v.setTextViewText(R.id.alert_sub, sb)
+                v.setViewVisibility(R.id.alert_sub, View.VISIBLE)
+            } else {
+                v.setTextViewText(R.id.alert_sub, al.sub)
+                v.setViewVisibility(R.id.alert_sub, if (al.sub.isNotEmpty()) View.VISIBLE else View.GONE)
+            }
             // ширина смуги: заголовок + таймер (до 0:00:00) + «з 14:05» дрібніше
             val inner = avail - 18f
-            val line = units(al.title) + (if (al.since != null) units(dur(System.currentTimeMillis() - al.since)) + 1.2f else 0f) + (if (al.sinceText.isNotEmpty()) units(al.sinceText) * 0.65f + 1f else 0f)
-            val big = minOf(ALERT * k, inner / (line * EM))
+            val line = units(det?.title ?: al.title) + (if (al.since != null) units(dur(System.currentTimeMillis() - al.since)) + 1.2f else 0f) + (if (al.sinceText.isNotEmpty()) units(al.sinceText) * 0.65f + 1f else 0f)
+            val big = minOf(ALERT * k, inner / (line * 0.68f)) // великі літери напівжирним — ширші за середні
             listOf(R.id.alert_title, R.id.alert_timer).forEach { size(v, it, big) }
             size(v, R.id.alert_since, big * 0.65f)
-            size(v, R.id.alert_sub, minOf(ALERT_SUB * k, inner / (maxOf(1f, al.sub.length.toFloat()) * EM)))
+            val widest = det?.let { d -> maxOf(d.lines.maxOfOrNull { tw(it) } ?: 1f, tw(d.foot) * 0.82f) } ?: (al.sub.length * EM)
+            size(v, R.id.alert_sub, minOf(ALERT_SUB * k, inner / maxOf(1f, widest)))
         }
 
         /** Без смуги — стан тривоги коротко в заголовку: «○ ТРИВОГИ НЕМАЄ», «◐ ТРИВОГА ПОРУЧ», «✓ ВІДБІЙ 14:52». */
@@ -305,7 +409,7 @@ class HomeWidget : AppWidgetProvider() {
             val a = Store.alert(c)
             val fresh = a != null && System.currentTimeMillis() - Store.alertAt(c) <= STALE
             val clear = Store.clearAt(c)
-            var text = "■ ДІМ"
+            var text = if (strip) dateText() else "■ ДІМ"
             var color = DIM
             if (!strip && fresh) {
                 val partial = a!!.optJSONArray("partial")
@@ -317,6 +421,40 @@ class HomeWidget : AppWidgetProvider() {
             }
             v.setTextViewText(R.id.title, text)
             v.setTextColor(R.id.title, color)
+        }
+
+        private val DOW = arrayOf("НД", "ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ")
+        private val MON = arrayOf("СІЧНЯ", "ЛЮТОГО", "БЕРЕЗНЯ", "КВІТНЯ", "ТРАВНЯ", "ЧЕРВНЯ", "ЛИПНЯ", "СЕРПНЯ", "ВЕРЕСНЯ", "ЖОВТНЯ", "ЛИСТОПАДА", "ГРУДНЯ")
+        /** «СР, 16 ГРУДНЯ» — у заголовку, коли стан тривоги вже видно на смузі. */
+        private fun dateText(): String {
+            val cal = java.util.Calendar.getInstance()
+            return DOW[cal.get(java.util.Calendar.DAY_OF_WEEK) - 1] + ", " + cal.get(java.util.Calendar.DAY_OF_MONTH) + " " + MON[cal.get(java.util.Calendar.MONTH)]
+        }
+
+        /** Термостат докладно: велика температура і праворуч «задано / вологість / котел / за добу». */
+        private class HeatDetail(val big: String, val info: SpannableStringBuilder, val lines: Int, val widest: Int)
+
+        private fun heatDetail(t: JSONObject): HeatDetail {
+            val sb = SpannableStringBuilder()
+            val rows = ArrayList<String>()
+            fun row(label: String, value: String, color: Int = ON) {
+                if (sb.isNotEmpty()) sb.append("\n")
+                add(sb, "$label ", LABEL, 0.85f); add(sb, value, color)
+                rows.add("$label $value")
+            }
+            if (t.has("error")) { row("термостат:", t.optString("error")); return HeatDetail("--", sb, 1, rows[0].length) }
+            if (!t.optBoolean("online", true)) { row("термостат", "офлайн", DIM); return HeatDetail("--", sb, 1, rows[0].length) }
+            if (!t.isNull("set")) row("задано", fmt(t.getDouble("set")) + "°")
+            if (!t.isNull("hum")) row("вологість", t.getInt("hum").toString() + "%")
+            if (t.optBoolean("heating")) row("котел", "▲ ГРІЄ", YELLOW) else row("котел", "не гріє")
+            val today = t.optString("today")
+            if (!t.isNull("today") && today.contains(':')) {
+                val hh = today.substringBefore(':').toIntOrNull() ?: 0
+                val mm = today.substringAfter(':').toIntOrNull() ?: 0
+                row("за добу", if (hh > 0) "$hh год ${String.format(Locale.US, "%02d", mm)} хв" else "$mm хв")
+            }
+            val big = if (t.isNull("temp")) "--" else fmt(t.getDouble("temp")) + "°"
+            return HeatDetail(big, sb, rows.size, rows.maxOf { it.length })
         }
 
         /** Головний рядок (заряд + мережа + АКБ): ширина в dp при масштабі k. */

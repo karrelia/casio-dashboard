@@ -95,6 +95,10 @@ class WidgetRenderTest {
         shot("al-near-4x2", data(on), 337, 130, alert(false, partial = "\"Лубенський район\""))
         // високий віджет (як на телефоні: ≈ 337 × 500)
         shot("tall-al", data(sched), 337, 500, alert(true, "yellow", far))
+        val two = """{"id":"c","type":"uav","label":"БпЛА","km":31,"dir":"ПН-СХ","toward":true,"count":0,"place":"Гадяч","approx":false,"dest":false},""" +
+            """{"id":"d","type":"uav","label":"БпЛА","km":46,"dir":"ПН","toward":false,"count":0,"place":"Петрівка-Роменська","approx":false,"dest":false}"""
+        shot("tall-al2", data(sched), 337, 500, alert(true, "yellow", two))
+        shot("tall-th", data(sched), 337, 500, alert(false, threat = two))
         shot("tall", data(sched), 337, 500, alert(false))
         shot("tall-dev", data(out, true), 337, 500, alert(false))
         shot("mid-380", data(sched), 337, 380, alert(false))
