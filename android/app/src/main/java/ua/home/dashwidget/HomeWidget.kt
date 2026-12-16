@@ -14,6 +14,7 @@ import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
+import android.text.style.TypefaceSpan
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -26,6 +27,7 @@ import java.util.Locale
  * Віджет «ДІМ»: мережа (є / за розкладом / немає + скільки триває), заряд АКБ, навантаження, СЕС,
  * спожито за добу, запас роботи, котел і пристрої Smart Life — з /api/widget дашборда.
  * Розмір написів підбирається під розмір віджета: що більший віджет, то більші цифри.
+ * Вигляд — як дашборд у стилі «плоский» з кольором «синій».
  */
 class HomeWidget : AppWidgetProvider() {
 
@@ -51,9 +53,10 @@ class HomeWidget : AppWidgetProvider() {
 
     companion object {
         const val ACTION_REFRESH = "ua.home.dashwidget.REFRESH"
-        private val ON = Color.parseColor("#B8D870")
-        private val DIM = Color.parseColor("#6A8A3A")
-        private val LABEL = Color.parseColor("#5A7A34")
+        // палітра «синій» дашборда (стиль «плоский»): підписи — DIM, значення — ON
+        private val ON = Color.parseColor("#70B8FF")
+        private val DIM = Color.parseColor("#3A6A9A")
+        private val LABEL = DIM
         private val YELLOW = Color.parseColor("#F5C518")
         private val hhmm = SimpleDateFormat("HH:mm", Locale.US)
 
@@ -64,12 +67,12 @@ class HomeWidget : AppWidgetProvider() {
         private const val TILE = 22f
         private const val HEAT = 19f
         private const val DEV = 16f
-        private const val EM = 0.6f        // ширина знака моноширинного шрифту, частка розміру
+        private const val EM = 0.6f        // середня ширина знака (sans-serif, цифри й великі), частка розміру
         private const val SMALL = 0.62f    // підписи й одиниці виміру — дрібніше за цифри
         // Висоти (dp), виміряні на відмальованому віджеті: постійна частина + частина, що росте з k
-        private const val FIXED = 44f      // заголовок із кнопками + поля
+        private const val FIXED = 44f      // смуга заголовка (32) + поля вмісту (12)
         private const val MAIN_H = 66f     // заряд і мережа
-        private const val TILE_H = 37.5f   // ряд плиток (+ 6 dp відступ)
+        private const val TILE_H = 40f     // текст картки (підпис + значення)
         private const val HEAT_H = HEAT * 1.38f
         private const val DEV_H = DEV * 1.3f
         private const val STATUS_H = 16f
@@ -119,7 +122,7 @@ class HomeWidget : AppWidgetProvider() {
             var nDev = minOf(devs.size, 4)
             var tileRows = (tiles.size + 1) / 2
             fun kh(): Float {
-                val fixed = FIXED + 6f * tileRows + (if (nHeat > 0) 5f else 0f) + (if (nDev > 0) 5f else 0f) + (if (warn.isNotEmpty()) 4f else 0f)
+                val fixed = FIXED + 15f * tileRows + (if (nHeat > 0) 8f else 0f) + (if (nDev > 0) 6f else 0f) + (if (warn.isNotEmpty()) 4f else 0f)
                 val grow = MAIN_H + tileRows * TILE_H + nHeat * HEAT_H + nDev * DEV_H + (if (warn.isNotEmpty()) STATUS_H else 0f)
                 return (h - fixed) / grow
             }
@@ -253,7 +256,7 @@ class HomeWidget : AppWidgetProvider() {
                     extra = if (g.isNull("volts")) "" else g.getInt("volts").toString() + " В"
                 }
                 "sched" -> {
-                    chipText = "РОЗКЛАД"; chip(v, chipText, R.drawable.chip_sched, DIM)
+                    chipText = "РОЗКЛАД"; chip(v, chipText, R.drawable.chip_sched, ON)
                     extra = if (g.isNull("until")) "вимк." else "до " + g.getString("until")
                 }
                 "outage" -> {
@@ -297,6 +300,8 @@ class HomeWidget : AppWidgetProvider() {
             sb.append(s)
             sb.setSpan(ForegroundColorSpan(color), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             if (rel != 1f) sb.setSpan(RelativeSizeSpan(rel), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            // підписи (тьмяні) — напівжирним, як на дашборді
+            if (color == LABEL) sb.setSpan(TypefaceSpan("sans-serif-medium"), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
 
         /** Значення: цифри великі, букви (одиниці виміру) — дрібніше. */

@@ -16,25 +16,25 @@ import android.widget.TextView
 
 /** Екран застосунку: адреса дашборда й пароль DASH_SECRET, перевірка зв'язку. */
 class SettingsActivity : Activity() {
-    private val on = Color.parseColor("#B8D870")
-    private val dim = Color.parseColor("#6A8A3A")
+    private val on = Color.parseColor("#70B8FF")
+    private val dim = Color.parseColor("#3A6A9A")
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        window.statusBarColor = Color.parseColor("#0A0A08")
+        window.statusBarColor = Color.parseColor("#0E1E32")
         val dp = resources.displayMetrics.density
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding((22 * dp).toInt(), (28 * dp).toInt(), (22 * dp).toInt(), (22 * dp).toInt())
-            setBackgroundColor(Color.parseColor("#141F0C"))
+            setBackgroundColor(Color.parseColor("#0A1020"))
         }
         fun text(s: String, size: Float, color: Int, top: Int = 0) = TextView(this).apply {
-            text = s; textSize = size; setTextColor(color); typeface = Typeface.MONOSPACE
+            text = s; textSize = size; setTextColor(color); typeface = Typeface.SANS_SERIF
             setPadding(0, (top * dp).toInt(), 0, 0)
         }.also { col.addView(it) }
         fun field(hint: String, value: String, type: Int) = EditText(this).apply {
             setText(value); this.hint = hint; inputType = type; textSize = 16f; setTextColor(on); setHintTextColor(dim)
-            typeface = Typeface.MONOSPACE; setSingleLine()
+            typeface = Typeface.SANS_SERIF; setSingleLine()
         }.also { col.addView(it, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) }
 
         text("■ ДІМ · ВІДЖЕТ", 20f, on)
@@ -64,7 +64,7 @@ class SettingsActivity : Activity() {
                 }
             }.start()
         }
-        setContentView(ScrollView(this).apply { setBackgroundColor(Color.parseColor("#141F0C")); addView(col) })
+        setContentView(ScrollView(this).apply { setBackgroundColor(Color.parseColor("#0A1020")); addView(col) })
     }
 
     private fun statusText(): String {

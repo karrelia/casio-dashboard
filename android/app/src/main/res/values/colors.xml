@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- палітра «зелений РК», як на дашборді -->
-    <color name="screen">#141F0C</color>
-    <color name="border">#3A5220</color>
-    <color name="on">#B8D870</color>
-    <color name="dim">#6A8A3A</color>
-    <color name="label">#5A7A34</color>
+    <!-- палітра «синій» дашборда, стиль «плоский» -->
+    <color name="screen">#0A1020</color>
+    <color name="off">#0E1E32</color>
+    <color name="border">#1A4070</color>
+    <color name="on">#70B8FF</color>
+    <color name="dim">#3A6A9A</color>
+    <color name="label">#30608F</color>
     <color name="red">#E5302A</color>
     <color name="yellow">#F5C518</color>
 </resources>

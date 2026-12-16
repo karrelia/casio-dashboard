@@ -52,7 +52,7 @@ class WidgetRenderTest {
         val view: View = sh.getViewFor(id)
         val d = c.resources.displayMetrics.density
         val w = (wDp * d).toInt(); val h = (hDp * d).toInt()
-        val frame = FrameLayout(c); frame.setBackgroundColor(Color.parseColor("#3C4A5C"))
+        val frame = FrameLayout(c); frame.setBackgroundColor(Color.parseColor("#202428"))
         (view.parent as? android.view.ViewGroup)?.removeView(view)
         frame.addView(view, FrameLayout.LayoutParams(w, h))
         frame.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
