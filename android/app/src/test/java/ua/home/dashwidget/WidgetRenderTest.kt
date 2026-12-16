@@ -29,14 +29,13 @@ class WidgetRenderTest {
 
     @Before fun init() { WorkManagerTestInitHelper.initializeTestWorkManager(c) }
 
-    private fun data(grid: String) = """
+    private fun data(grid: String, devices: Boolean = false) = """
       {"v":1,"now":${System.currentTimeMillis()},"at":${System.currentTimeMillis() - 60000},
-       "energy":{"soc":91,"socEst":false,"battV":26.8,"battA":-12,
+       "energy":{"soc":84,"socEst":false,"battV":26.6,"battA":-10.4,
                  "grid":$grid},
-       "rows":[["НАВАНТ.","319 Вт"],["СЕС","2 Вт"],["ЗАПАС","≈ 19 год 30 хв"],["СЬОГОДНІ","5.05 кВт·год"]],
-       "heat":[{"name":"Вітальня","temp":20.4,"set":21.5,"hum":41,"heating":true,"online":true,"today":"3:25"}],
-       "devices":[{"name":"Спальня","text":"16.5° · →16° · 40%","error":false},
-                  {"name":"Бойлер","text":"ВКЛ · 1520 Вт","error":false}],
+       "rows":[["НАВАНТ.","246 Вт"],["СЕС","2 Вт"],["ЗАПАС","≈ 23 год 06 хв"],["СЬОГОДНІ","≈ 4.86 кВт·год"]],
+       "heat":[{"name":"Спальня","temp":20.8,"set":16,"hum":39,"heating":false,"online":true,"today":"1:36"}],
+       "devices":${if (devices) """[{"name":"Бойлер","text":"ВКЛ · 1520 Вт","error":false},{"name":"Кухня","text":"21.4° · 45%","error":false}]""" else "[]"},
        "errors":0}"""
 
     private fun shot(name: String, json: String, wDp: Int, hDp: Int) {
@@ -58,6 +57,9 @@ class WidgetRenderTest {
         frame.addView(view, FrameLayout.LayoutParams(w, h))
         frame.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
         frame.layout(0, 0, w, h)
+        fun dp(rid: Int) = view.findViewById<View>(rid)?.let { if (it.visibility == View.VISIBLE) Math.round(it.height / d) else -1 } ?: -2
+        val soc = view.findViewById<android.widget.TextView>(R.id.soc).textSize / d
+        println("SIZE $name soc=${soc} k=${soc / 56f} main=${dp(R.id.soc)} trow1=${dp(R.id.trow1)} trow2=${dp(R.id.trow2)} heat=${dp(R.id.heat)} dev=${dp(R.id.devices)} title=${dp(R.id.btn_refresh)} rootH=${Math.round(view.height / d)}")
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         frame.draw(Canvas(bmp))
         val out = File("build/widget-$name.png"); out.parentFile?.mkdirs()
@@ -66,9 +68,13 @@ class WidgetRenderTest {
 
     @Test fun render() {
         val now = System.currentTimeMillis()
-        shot("on-4x3", data("""{"state":"on","since":$now,"approx":false,"until":null,"volts":231}"""), 330, 230)
-        shot("outage-4x3", data("""{"state":"outage","since":${now - 8_100_000},"approx":false,"until":null,"volts":null}"""), 330, 230)
-        shot("sched-4x2", data("""{"state":"sched","since":$now,"approx":false,"until":"23:10","volts":null}"""), 330, 150)
-        shot("outage-small", data("""{"state":"outage","since":${now - 600_000},"approx":true,"until":null,"volts":null}"""), 250, 105)
+        val sched = """{"state":"sched","since":$now,"approx":false,"until":"23:10","volts":null}"""
+        val out = """{"state":"outage","since":${now - 8_100_000},"approx":false,"until":null,"volts":null}"""
+        val on = """{"state":"on","since":$now,"approx":false,"until":null,"volts":231}"""
+        shot("sched-4x3", data(sched), 337, 200)       // як на телефоні зі знімка
+        shot("outage-4x3", data(out), 337, 200)
+        shot("on-4x2", data(on), 337, 130)
+        shot("on-4x4-dev", data(on, true), 337, 290)
+        shot("outage-small", data(out), 250, 110)
     }
 }
