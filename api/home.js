@@ -105,19 +105,13 @@ function batteryState(e, mon, raw) {
   }
 }
 
-module.exports = async function handler(req, res) {
-  res.setHeader('Cache-Control', 'private, no-store');
-  var q = req.query || {};
-  if (cfg.DASH_SECRET && String(q.secret || '').trim() !== cfg.DASH_SECRET) {
-    return res.status(401).json({ error: 'Unauthorized' });
-  }
+// Збирає всі дані блоку «ДІМ» (спільне для /api/home і /api/widget)
+async function collect(debug) {
   var dOpt = dessOpt(), tOpt = tuyaOpt(), devices = tuyaDevices();
   var poerKey = env('POER_API_KEY', '').trim();
   var hasDess = !!(dOpt.user && dOpt.password), hasTuya = !!(tOpt.clientId && tOpt.secret && devices.length), hasPoer = !!poerKey;
-  if (!hasDess && !hasTuya && !hasPoer) return res.status(200).json({ configured: false });
-
-  var debug = q.debug === '1';
-  if (!debug && cache.data && Date.now() - cache.at < TTL) return res.status(200).json(cache.data);
+  if (!hasDess && !hasTuya && !hasPoer) return { configured: false };
+  if (!debug && cache.data && Date.now() - cache.at < TTL) return cache.data;
 
   var out = { configured: true, hasEnergy: hasDess, energy: null, heat: [], home: [], meter: null, errors: [], at: Date.now() }, raw = {};
   var jobs = [];
@@ -156,10 +150,20 @@ module.exports = async function handler(req, res) {
   if (out.heat.length) {
     try { out.boiler = await runtime.current(out.heat, cfg.TZ); } catch (err) { out.errors.push(err.message); }
   }
-  if (debug) { out.raw = raw; return res.status(200).json(out); }
+  if (debug) { out.raw = raw; return out; }
   cache = { at: Date.now(), data: out };
-  res.status(200).json(out);
+  return out;
+}
+
+module.exports = async function handler(req, res) {
+  res.setHeader('Cache-Control', 'private, no-store');
+  var q = req.query || {};
+  if (cfg.DASH_SECRET && String(q.secret || '').trim() !== cfg.DASH_SECRET) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  res.status(200).json(await collect(q.debug === '1'));
 };
+module.exports.collect = collect;
 module.exports.describe = describe;
 module.exports.tuyaWhy = tuyaWhy;
 module.exports.tuyaConf = function () {

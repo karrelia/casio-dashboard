@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- значок: будиночок із блискавкою -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#00000000" android:strokeColor="#B8D870" android:strokeWidth="4"
+        android:strokeLineJoin="round" android:pathData="M30,52 L54,32 L78,52 L78,78 L30,78 Z" />
+    <path android:fillColor="#B8D870" android:pathData="M57,46 L46,62 L53,62 L50,74 L62,57 L55,57 Z" />
+</vector>
