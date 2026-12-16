@@ -24,7 +24,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Віджет «ДІМ»: мережа (є / за розкладом / немає + скільки триває), заряд АКБ, навантаження, СЕС,
+ * Віджет «ДІМ»: повітряна тривога (смуга згори, як банер на дашборді), мережа (є / за розкладом / немає + скільки триває), заряд АКБ, навантаження, СЕС,
  * спожито за добу, запас роботи, котел і пристрої Smart Life — з /api/widget дашборда.
  * Розмір написів підбирається під розмір віджета: що більший віджет, то більші цифри.
  * Вигляд — як дашборд у стилі «плоский» з кольором «синій».
@@ -70,13 +70,20 @@ class HomeWidget : AppWidgetProvider() {
         private const val EM = 0.6f        // середня ширина знака (sans-serif, цифри й великі), частка розміру
         private const val SMALL = 0.62f    // підписи й одиниці виміру — дрібніше за цифри
         // Висоти (dp), виміряні на відмальованому віджеті: постійна частина + частина, що росте з k
-        private const val FIXED = 44f      // смуга заголовка (32) + поля вмісту (12)
+        private const val FIXED = 48f      // смуга заголовка (32) + поля вмісту (12) + запас
         private const val MAIN_H = 66f     // заряд і мережа
         private const val TILE_H = 40f     // текст картки (підпис + значення)
         private const val HEAT_H = HEAT * 1.38f
         private const val DEV_H = DEV * 1.3f
         private const val STATUS_H = 16f
         private const val KMIN = 0.7f
+        // смуга тривоги: заголовок із таймером і рядок про ціль
+        private const val ALERT = 20f
+        private const val ALERT_SUB = 14f
+        private const val ALERT_FIX = 14f  // відступи й поля смуги
+        private const val ALERT_H = ALERT * 1.3f
+        private const val ALERT_SUB_H = ALERT_SUB * 1.3f
+        private val INK = Color.parseColor("#0A1020") // темний текст на жовтому
 
         fun renderAll(c: Context) {
             val mgr = AppWidgetManager.getInstance(c)
@@ -116,24 +123,28 @@ class HomeWidget : AppWidgetProvider() {
             val devArr = d.optJSONArray("devices")
             val devs = (0 until (devArr?.length() ?: 0)).map { devLine(devArr!!.getJSONObject(it)) }
             val warn = warning(c, d, err, at)
+            var al = alertOf(c)
 
             // ── масштаб k: усе видиме має заповнити висоту віджета, але влазити в ширину ──
             var nHeat = minOf(heat.size, 3)
             var nDev = minOf(devs.size, 4)
             var tileRows = (tiles.size + 1) / 2
             fun kh(): Float {
-                val fixed = FIXED + 15f * tileRows + (if (nHeat > 0) 8f else 0f) + (if (nDev > 0) 6f else 0f) + (if (warn.isNotEmpty()) 4f else 0f)
-                val grow = MAIN_H + tileRows * TILE_H + nHeat * HEAT_H + nDev * DEV_H + (if (warn.isNotEmpty()) STATUS_H else 0f)
+                val fixed = FIXED + (if (al != null) ALERT_FIX else 0f) + 15f * tileRows + (if (nHeat > 0) 8f else 0f) + (if (nDev > 0) 6f else 0f) + (if (warn.isNotEmpty()) 4f else 0f)
+                val grow = MAIN_H + (al?.let { ALERT_H + if (it.sub.isNotEmpty()) ALERT_SUB_H else 0f } ?: 0f) + tileRows * TILE_H + nHeat * HEAT_H + nDev * DEV_H + (if (warn.isNotEmpty()) STATUS_H else 0f)
                 return (h - fixed) / grow
             }
             // місця мало — ховаємо від найменш важливого: пристрої, котли, другий і перший ряд плиток
+            // (тривогу не ховаємо ніколи)
             while (kh() < KMIN && nDev > 0) nDev--
             while (kh() < KMIN && nHeat > 0) nHeat--
             while (kh() < KMIN && tileRows > 0) tileRows--
+            // зовсім тісно (малий віджет під час тривоги): смуга в один рядок
+            al?.let { if (kh() < KMIN && it.sub.isNotEmpty()) al = it.short() }
             val avail = w - 28f // поля віджета
             val withLabel = avail / main.width(minOf(kh(), 1.6f), true) >= 1f
             var k = minOf(kh(), avail / main.width(1f, withLabel))
-            k = k.coerceIn(0.66f, 2.2f)
+            k = k.coerceIn(if (al != null) 0.55f else 0.66f, 2.2f)
             v.setViewVisibility(R.id.grid_label, if (withLabel) View.VISIBLE else View.GONE)
 
             val small = minOf(k, 1.3f)
@@ -160,12 +171,116 @@ class HomeWidget : AppWidgetProvider() {
             }
             for (r in rowIds.indices) v.setViewVisibility(rowIds[r], if (r < tileRows) View.VISIBLE else View.GONE)
 
+            alert(c, v, al, k, avail)
             block(v, R.id.heat, heat.take(nHeat), HEAT * k, avail)
             block(v, R.id.devices, devs.take(nDev), DEV * k, avail)
             v.setTextViewText(R.id.status, warn)
             size(v, R.id.status, 12f * minOf(k, 1.2f))
             v.setViewVisibility(R.id.status, if (warn.isNotEmpty()) View.VISIBLE else View.GONE)
             mgr.updateAppWidget(id, v)
+        }
+
+        /** Що показати про тривогу: смугу (Alert) або null — тоді коротко в заголовку. */
+        private class Alert(val bg: Int, val fg: Int, val title: String, val since: Long?, val sinceText: String, val sub: String) {
+            /** Без другого рядка; для цілі без тривоги — відстань переходить у заголовок. */
+            fun short() = if (since == null && sinceText.isEmpty()) Alert(bg, fg, "$title $sub".substringBefore(" · "), null, "", "")
+                          else Alert(bg, fg, title, since, sinceText, "")
+        }
+
+        private const val STALE = 20 * 60_000L
+
+        private fun alertOf(c: Context): Alert? {
+            val a = Store.alert(c) ?: return null
+            val got = Store.alertAt(c)
+            val stale = System.currentTimeMillis() - got > STALE
+            val skew = got - a.optLong("now", got)
+            val th = a.optJSONObject("threats")
+            val t0 = if (stale) null else th?.optJSONArray("list")?.optJSONObject(0)
+            if (a.optBoolean("active")) {
+                val lvl = a.optString("level")
+                val yellow = lvl == "yellow"
+                val since = if (a.isNull("since") || !a.has("since")) null else a.getLong("since") + skew
+                val sub = when {
+                    stale -> "дані від " + hhmm.format(Date(got))
+                    t0 != null -> threatText(t0, true)
+                    lvl == "red" -> "ЧЕРВОНА · В УКРИТТЯ"
+                    yellow -> "ЖОВТА · ДРОНИ"
+                    else -> shortPlace(a.optString("place"))
+                }
+                return Alert(if (yellow) R.drawable.alert_yellow else R.drawable.alert_red, if (yellow) INK else Color.WHITE,
+                    "⚠ ТРИВОГА", since, if (since != null) "з " + hhmm.format(Date(since)) else "", sub)
+            }
+            if (t0 == null) return null
+            // офіційної тривоги немає, але ціль у межах THREAT_WATCH_KM; ближче THREAT_RADIUS_KM — жовта заливка
+            val danger = th.optBoolean("danger")
+            return Alert(if (danger) R.drawable.alert_yellow else R.drawable.card, if (danger) INK else YELLOW,
+                "⚠ " + t0.optString("label", "ЦІЛЬ") + (if (t0.optInt("count") > 1) " ×" + t0.optInt("count") else ""),
+                null, "", threatText(t0, false))
+        }
+
+        /** Ціль коротко: «БпЛА ×2 · 12 км ПН-СХ · курсом на нас» (без назви — якщо вона вже в заголовку). */
+        private fun threatText(t: JSONObject, withLabel: Boolean): String {
+            val sb = StringBuilder()
+            if (withLabel) sb.append(t.optString("label", "ЦІЛЬ")).append(if (t.optInt("count") > 1) " ×" + t.optInt("count") else "").append(" · ")
+            if (t.optBoolean("dest") && t.optString("place").isNotEmpty()) sb.append("курсом на ").append(t.optString("place").uppercase())
+            else {
+                sb.append(if (t.optBoolean("approx")) "~" else "").append(t.optInt("km")).append(" км ").append(t.optString("dir"))
+                if (t.optBoolean("toward")) sb.append(" · курсом на нас")
+            }
+            return sb.toString()
+        }
+
+        private fun shortPlace(s: String) = s.replace(" область", " обл.").replace(" район", " р-н").uppercase()
+
+        /** Тривога або ціль поруч — тоді перевіряти частіше (AlertWorker). */
+        fun alertHot(c: Context): Boolean {
+            val a = Store.alert(c) ?: return false
+            val list = a.optJSONObject("threats")?.optJSONArray("list")
+            return a.optBoolean("active") || (list != null && list.length() > 0)
+        }
+
+        private fun alert(c: Context, v: RemoteViews, al: Alert?, k: Float, avail: Float) {
+            header(c, v, al != null)
+            if (al == null) { v.setViewVisibility(R.id.alert, View.GONE); return }
+            v.setViewVisibility(R.id.alert, View.VISIBLE)
+            v.setInt(R.id.alert, "setBackgroundResource", al.bg)
+            listOf(R.id.alert_title, R.id.alert_timer, R.id.alert_since, R.id.alert_sub).forEach { v.setTextColor(it, al.fg) }
+            v.setTextViewText(R.id.alert_title, al.title)
+            if (al.since != null) {
+                val ago = System.currentTimeMillis() - al.since
+                v.setChronometer(R.id.alert_timer, SystemClock.elapsedRealtime() - maxOf(0L, ago), null, true)
+                v.setViewVisibility(R.id.alert_timer, View.VISIBLE)
+            } else v.setViewVisibility(R.id.alert_timer, View.GONE)
+            v.setTextViewText(R.id.alert_since, al.sinceText)
+            v.setViewVisibility(R.id.alert_since, if (al.sinceText.isNotEmpty()) View.VISIBLE else View.GONE)
+            v.setTextViewText(R.id.alert_sub, al.sub)
+            v.setViewVisibility(R.id.alert_sub, if (al.sub.isNotEmpty()) View.VISIBLE else View.GONE)
+            // ширина смуги: заголовок + таймер (до 0:00:00) + «з 14:05» дрібніше
+            val inner = avail - 18f
+            val line = units(al.title) + (if (al.since != null) 7f + 1.2f else 0f) + (if (al.sinceText.isNotEmpty()) units(al.sinceText) * 0.65f + 1f else 0f)
+            val big = minOf(ALERT * k, inner / (line * EM))
+            listOf(R.id.alert_title, R.id.alert_timer).forEach { size(v, it, big) }
+            size(v, R.id.alert_since, big * 0.65f)
+            size(v, R.id.alert_sub, minOf(ALERT_SUB * k, inner / (maxOf(1f, al.sub.length.toFloat()) * EM)))
+        }
+
+        /** Без смуги — стан тривоги коротко в заголовку: «○ ТРИВОГИ НЕМАЄ», «◐ ТРИВОГА ПОРУЧ», «✓ ВІДБІЙ 14:52». */
+        private fun header(c: Context, v: RemoteViews, strip: Boolean) {
+            val a = Store.alert(c)
+            val fresh = a != null && System.currentTimeMillis() - Store.alertAt(c) <= STALE
+            val clear = Store.clearAt(c)
+            var text = "■ ДІМ"
+            var color = DIM
+            if (!strip && fresh) {
+                val partial = a!!.optJSONArray("partial")
+                when {
+                    clear > 0 && System.currentTimeMillis() - clear < 15 * 60_000 -> { text = "✓ ВІДБІЙ " + hhmm.format(Date(clear)); color = ON }
+                    partial != null && partial.length() > 0 -> { text = "◐ ТРИВОГА ПОРУЧ"; color = YELLOW }
+                    else -> text = "○ ТРИВОГИ НЕМАЄ"
+                }
+            }
+            v.setTextViewText(R.id.title, text)
+            v.setTextColor(R.id.title, color)
         }
 
         /** Головний рядок (заряд + мережа + АКБ): ширина в dp при масштабі k. */
