@@ -74,6 +74,7 @@ class HomeWidget : AppWidgetProvider() {
         private const val MAIN_H = 66f     // заряд і мережа
         private const val TILE_H = 40f     // текст картки (підпис + значення)
         private const val HEAT_H = HEAT * 1.38f
+        private const val HEAT_LBL = HEAT * 0.75f  // рядок підпису картки температури
         private const val DEV_H = DEV * 1.3f
         private const val STATUS_H = 16f
         private const val KMIN = 0.7f
@@ -119,7 +120,9 @@ class HomeWidget : AppWidgetProvider() {
             val rows = d.optJSONArray("rows")
             val tiles = (0 until minOf(rows?.length() ?: 0, 6)).map { rows!!.getJSONArray(it) }
             val heatArr = d.optJSONArray("heat")
-            val heat = (0 until (heatArr?.length() ?: 0)).map { heatLine(heatArr!!.getJSONObject(it)) }
+            val nTherm = heatArr?.length() ?: 0
+            // один термостат — без назви кімнати; кілька — з назвами
+            val heat = (0 until nTherm).map { heatLine(heatArr!!.getJSONObject(it), nTherm > 1) }
             val devArr = d.optJSONArray("devices")
             val devs = (0 until (devArr?.length() ?: 0)).map { devLine(devArr!!.getJSONObject(it)) }
             val warn = warning(c, d, err, at)
@@ -130,8 +133,8 @@ class HomeWidget : AppWidgetProvider() {
             var nDev = minOf(devs.size, 4)
             var tileRows = (tiles.size + 1) / 2
             fun kh(): Float {
-                val fixed = FIXED + (if (al != null) ALERT_FIX else 0f) + 15f * tileRows + (if (nHeat > 0) 8f else 0f) + (if (nDev > 0) 6f else 0f) + (if (warn.isNotEmpty()) 4f else 0f)
-                val grow = MAIN_H + (al?.let { ALERT_H + if (it.sub.isNotEmpty()) ALERT_SUB_H else 0f } ?: 0f) + tileRows * TILE_H + nHeat * HEAT_H + nDev * DEV_H + (if (warn.isNotEmpty()) STATUS_H else 0f)
+                val fixed = FIXED + (if (al != null) ALERT_FIX else 0f) + 15f * tileRows + (if (nHeat > 0) 19f else 0f) + (if (nDev > 0) 6f else 0f) + (if (warn.isNotEmpty()) 4f else 0f)
+                val grow = MAIN_H + (al?.let { ALERT_H + if (it.sub.isNotEmpty()) ALERT_SUB_H else 0f } ?: 0f) + tileRows * TILE_H + (if (nHeat > 0) HEAT_LBL else 0f) + nHeat * HEAT_H + nDev * DEV_H + (if (warn.isNotEmpty()) STATUS_H else 0f)
                 return (h - fixed) / grow
             }
             // місця мало — ховаємо від найменш важливого: пристрої, котли, другий і перший ряд плиток
@@ -172,7 +175,7 @@ class HomeWidget : AppWidgetProvider() {
             for (r in rowIds.indices) v.setViewVisibility(rowIds[r], if (r < tileRows) View.VISIBLE else View.GONE)
 
             alert(c, v, al, k, avail)
-            block(v, R.id.heat, heat.take(nHeat), HEAT * k, avail)
+            block(v, R.id.heat, heat.take(nHeat), HEAT * k, avail - 16f, "ТЕМПЕРАТУРА В ПОМЕШКАННІ")
             block(v, R.id.devices, devs.take(nDev), DEV * k, avail)
             v.setTextViewText(R.id.status, warn)
             size(v, R.id.status, 12f * minOf(k, 1.2f))
@@ -307,9 +310,9 @@ class HomeWidget : AppWidgetProvider() {
             }
         }
 
-        private fun heatLine(t: JSONObject): SpannableStringBuilder {
+        private fun heatLine(t: JSONObject, named: Boolean): SpannableStringBuilder {
             val sb = SpannableStringBuilder()
-            add(sb, t.optString("name").uppercase() + " ", LABEL, SMALL)
+            if (named) add(sb, t.optString("name").uppercase() + " ", LABEL, SMALL)
             when {
                 t.has("error") -> add(sb, t.optString("error"), DIM, SMALL)
                 !t.optBoolean("online", true) -> add(sb, "офлайн", DIM, SMALL)
@@ -332,9 +335,10 @@ class HomeWidget : AppWidgetProvider() {
         }
 
         /** Кілька рядків одним TextView; розмір — не більший, ніж влазить у ширину без переносу. */
-        private fun block(v: RemoteViews, id: Int, lines: List<SpannableStringBuilder>, target: Float, avail: Float) {
+        private fun block(v: RemoteViews, id: Int, lines: List<SpannableStringBuilder>, target: Float, avail: Float, title: String = "") {
             if (lines.isEmpty()) { v.setViewVisibility(id, View.GONE); return }
             val sb = SpannableStringBuilder()
+            if (title.isNotEmpty()) add(sb, title + "\n", LABEL, 0.55f) // підпис картки, як у плитках
             lines.forEachIndexed { i, l -> if (i > 0) sb.append("\n"); sb.append(l) }
             val widest = lines.maxOf { units(it) }
             size(v, id, minOf(target, avail / (widest * EM)))
