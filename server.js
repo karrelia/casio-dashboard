@@ -22,6 +22,11 @@ var ROOT = __dirname;
 })();
 
 var PORT = +(process.env.PORT || 8080);
+
+// Без Upstash облік і кеш зберігаються у файлі data/kv.json поруч із сервером
+var kv = require('./lib/kv');
+if (!kv.enabled()) process.env.KV_FILE = path.join(ROOT, 'data', 'kv.json');
+['SIGTERM', 'SIGINT'].forEach(function (sig) { process.on(sig, function () { kv.flush(); process.exit(0); }); });
 var API = {
   weather: require('./api/weather'),
   calendar: require('./api/calendar'),
@@ -70,9 +75,35 @@ http.createServer(function (req, res) {
   fs.createReadStream(file).pipe(res);
 }).listen(PORT, '0.0.0.0', function () {
   console.log('Casio dashboard запущено. Відкрийте на iPad:');
-  var nets = os.networkInterfaces();
+  var nets = {};
+  try { nets = os.networkInterfaces(); } catch (e) { /* деякі Android не дають список мереж */ }
   Object.keys(nets).forEach(function (n) {
     nets[n].forEach(function (a) { if (a.family === 'IPv4' && !a.internal) console.log('  http://' + a.address + ':' + PORT); });
   });
   console.log('  http://localhost:' + PORT);
+  background();
 });
+
+// Те, що на Vercel робив зовнішній cron: щохвилини облік роботи котла (/api/track),
+// раз на 5 хв — повне опитування «ДІМ», щоб стан мережі відстежувався й без увімкненого iPad.
+function background() {
+  var n = 0, busy = false;
+  var sink = function () {
+    var res = { headersSent: false, statusCode: 200, setHeader: function () {}, getHeader: function () {} };
+    res.end = function () {};
+    return shim(res);
+  };
+  async function tick() {
+    if (busy) return;
+    busy = true;
+    try {
+      if ((process.env.POER_API_KEY || '').trim()) {
+        await API.track({ query: { key: (process.env.TRACK_KEY || '').trim(), secret: (process.env.DASH_SECRET || '').trim() } }, sink());
+      }
+      if (n++ % 5 === 0) await API.home.collect(false);
+    } catch (e) { console.error('Фоновий облік: ' + e.message); }
+    busy = false;
+  }
+  tick();
+  setInterval(tick, 60000);
+}

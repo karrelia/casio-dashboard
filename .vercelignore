@@ -1,2 +1,5 @@
 # код Android-віджета на Vercel не потрібен
 android/
+# лише для домашнього сервера
+scripts/
+data/

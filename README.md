@@ -82,6 +82,30 @@ sudo systemctl enable --now casio-dashboard
 
 > Порада: закріпіть за сервером постійну IP-адресу в налаштуваннях роутера (DHCP reservation).
 
+### Mi Box (Android TV + Termux)
+
+Дашборд працює прямо в Termux (без Debian і без root). Потрібні Termux і Termux:Boot.
+Порт — **8090**: 8080 зайнятий панеллю Mi Box.
+
+```sh
+pkg install -y git
+git clone https://github.com/karrelia/casio-dashboard.git
+cd casio-dashboard
+sh scripts/mibox/install.sh   # ставить Node.js, створює .env, вмикає автозапуск і запускає
+nano .env                     # паролі й ключі (ті самі, що у Vercel → Environment Variables)
+sh scripts/mibox/restart.sh
+```
+
+- На iPad відкрийте `http://<IP Mi Box>:8090`. IP краще закріпити в роутері (резервування DHCP).
+- Зовнішній cron не потрібен: сервер сам щохвилини веде облік котла.
+- Облік і кеш — у `data/kv.json`. Якщо вписати `KV_REST_API_URL` і `KV_REST_API_TOKEN` з Vercel,
+  домашній сервер і Vercel матимуть спільну історію й кеш (менше запитів до хмар).
+- Оновлення: `sh scripts/mibox/update.sh`. Журнал: `data/server.log`.
+- Віджет Android з адресою `http://<IP Mi Box>:8090` працює **лише вдома** (по домашньому Wi-Fi).
+  Щоб бачити дім звідусіль, залиште у віджеті адресу Vercel.
+- Mi Box і роутер мають живитися від інвертора чи ДБЖ, інакше під час відключення дашборда не буде.
+- Не відкривайте порт в інтернет: сервер розрахований на домашню мережу.
+
 ## Варіант 2: Vercel
 
 Як і в оригіналі: імпортуйте репозиторій у Vercel і задайте змінні з `.env.example` в Environment Variables.
@@ -236,6 +260,7 @@ function doGet() {
 ```
 index.html        — екран (ES5, один файл)
 server.js         — локальний сервер без залежностей
+scripts/mibox/    — встановлення, автозапуск і оновлення на Mi Box (Termux)
 api/weather.js    — погода (Open-Meteo)
 api/alerts.js     — повітряна тривога
 api/calendar.js   — ICS / Apps Script, повтори, часові пояси
