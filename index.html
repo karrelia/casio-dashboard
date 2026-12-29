@@ -485,6 +485,28 @@ var state = { theme:'green', nightForced:null, wakeUntil:0, alert:null, alertWas
 
 function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
 function $(id) { return document.getElementById(id); }
+// ── ЧАС ──────────────────────────────────────────────────────
+// Київський час бере сервер (api/time): годинник і часовий пояс самого iPad можуть бути неправильні.
+// Поки відповіді немає — останній відомий зсув поясу, а на новому пристрої — його власний пояс.
+var clock = { off: parseInt(store('tz-off'), 10), synced: 0 };
+if (isNaN(clock.off)) clock.off = -new Date().getTimezoneOffset() * 60000;
+function nowMs() { return Date.now() + state.serverSkew; }
+// Дата, у якої «настінний» час читається через getUTC*(): kd(nowMs()).getUTCHours() — година в Києві
+function kd(t) { return new Date(t + clock.off); }
+function dayStart(t) { return Math.floor((t + clock.off) / 86400000) * 86400000 - clock.off; }
+function hhmm(t) { var d = kd(t); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }
+function loadTime() {
+  var t0 = Date.now();
+  get('api/time', function (err, d) {
+    var t1 = Date.now(), lag = t1 - t0;
+    if (err || !d || typeof d.now !== 'number' || typeof d.off !== 'number') return;
+    // повільна відповідь неточна: беремо її, лише якщо точнішої ще не було
+    if (lag >= 0 && (lag < 3000 || !clock.synced)) { state.serverSkew = d.now + lag / 2 - t1; clock.synced = t1; }
+    if (clock.off !== d.off) { clock.off = d.off; store('tz-off', String(d.off)); }
+    lastMin = -1; // перемалювати годинник, дату й нічний режим одразу
+    tick();
+  });
+}
 function pad(n) { return n < 10 ? '0' + n : '' + n; }
 function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function hasClass(el, c) { return (' ' + el.className + ' ').indexOf(' ' + c + ' ') >= 0; }
@@ -514,9 +536,9 @@ function setSkin(k) {
 // ── ВИГЛЯД: стиль (як намальовано) × колір (палітра) ──
 function lookRender() {
   if (!$('look-overlay') || hasClass($('look-overlay'), 'hide')) return;
-  var d = new Date(), i, h = '';
-  $('lk-prev').innerHTML = '<span class="glow2">' + segNum(pad(d.getHours()) + ':' + pad(d.getMinutes())) + '</span>' +
-    '<div class="lk-prev-side col"><span class="dim">' + DOW_L[d.getDay()] + '</span><span class="on">+12&#176;C</span><span class="inv" style="padding:0 8px">&#9835; РАДІО</span></div>';
+  var d = kd(nowMs()), i, h = '';
+  $('lk-prev').innerHTML = '<span class="glow2">' + segNum(hhmm(nowMs())) + '</span>' +
+    '<div class="lk-prev-side col"><span class="dim">' + DOW_L[d.getUTCDay()] + '</span><span class="on">+12&#176;C</span><span class="inv" style="padding:0 8px">&#9835; РАДІО</span></div>';
   for (i = 0; i < SKINS.length; i++)
     h += '<button class="mode-btn lk-b' + (SKINS[i][0] === state.skin ? ' act' : '') + '" onclick="setSkin(\'' + SKINS[i][0] + '\')">' +
          (SKINS[i][0] === state.skin ? '&#9679; ' : '') + SKINS[i][1] + '</button>';
@@ -551,19 +573,19 @@ function fit() {
 }
 
 // ── ГОДИННИК ──────────────────────────────────────────────────
-var lastMin = -1;
+var lastMin = -1, bootAt = Date.now();
 function tick() {
-  var now = new Date();
-  $('sec-real').textContent = pad(now.getSeconds());
-  if (now.getMinutes() !== lastMin) {
-    lastMin = now.getMinutes();
-    $('clock-real').innerHTML = pad(now.getHours()) + '<span class="blink">:</span>' + pad(now.getMinutes());
-    $('date-dow').textContent = DOW_L[now.getDay()];
-    $('date-full').textContent = pad(now.getDate()) + ' ' + MON_G[now.getMonth()] + ' ' + now.getFullYear();
+  var now = kd(nowMs());
+  $('sec-real').textContent = pad(now.getUTCSeconds());
+  if (now.getUTCMinutes() !== lastMin) {
+    lastMin = now.getUTCMinutes();
+    $('clock-real').innerHTML = pad(now.getUTCHours()) + '<span class="blink">:</span>' + pad(now.getUTCMinutes());
+    $('date-dow').textContent = DOW_L[now.getUTCDay()];
+    $('date-full').textContent = pad(now.getUTCDate()) + ' ' + MON_G[now.getUTCMonth()] + ' ' + now.getUTCFullYear();
     applyNight(now);
     renderAgenda(); // перерахувати, скільки подій влазить (шрифти, банер тривоги)
     if (state.homeMode) renderHome(); // таймер відключення
-    if (pad(now.getHours()) + ':' + pad(now.getMinutes()) === RELOAD_AT && !(state.alert && state.alert.active) && !radio.want) {
+    if (pad(now.getUTCHours()) + ':' + pad(now.getUTCMinutes()) === RELOAD_AT && Date.now() - bootAt > 120000 && !(state.alert && state.alert.active) && !radio.want) {
       setTimeout(function () { location.reload(); }, 2000);
     }
   }
@@ -573,8 +595,8 @@ function tick() {
 // ── НІЧНИЙ РЕЖИМ ──────────────────────────────────────────────
 function isNightHour(h) { return NIGHT_FROM > NIGHT_TO ? (h >= NIGHT_FROM || h < NIGHT_TO) : (h >= NIGHT_FROM && h < NIGHT_TO); }
 function applyNight(now) {
-  now = now || new Date();
-  var night = state.nightForced !== null ? state.nightForced : isNightHour(now.getHours());
+  now = now || kd(nowMs());
+  var night = state.nightForced !== null ? state.nightForced : isNightHour(now.getUTCHours());
   if (Date.now() < state.wakeUntil) night = false;
   if (state.alert && (state.alert.active || (threatsOf(state.alert) && state.alert.threats.danger))) night = false; // під час тривоги чи загрози поруч — завжди яскраво
   setClass(document.body, 'is-night', night);
@@ -1026,10 +1048,10 @@ function newsNext() {
   if (!news.on) return;
   if (!news.items.length) { if (news.configured) newsMsg(news.loaded && news.all.length ? 'НЕ ВИБРАНО ЖОДНОГО КАНАЛУ З НОВИНАМИ' : 'ЗАВАНТАЖЕННЯ_'); return; }
   if (news.i >= news.items.length) { news.i = 0; if (Date.now() - news.loaded > 4 * 60000) loadNews(); }
-  var it = news.items[news.i], d = new Date(it.t), skip = newsDgCount();
+  var it = news.items[news.i], skip = newsDgCount();
   $('tk-head').innerHTML = it.dg
-    ? '&#9632; ПІДСУМОК ЗА ' + news.dg.hours + ' ГОД &#183; СТАНОМ НА ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ' &#183; ' + it.k + '/' + it.n
-    : '&#9632; НОВИНИ &#183; ' + esc(it.title.toUpperCase()) + ' &#183; ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) +
+    ? '&#9632; ПІДСУМОК ЗА ' + news.dg.hours + ' ГОД &#183; СТАНОМ НА ' + hhmm(it.t) + ' &#183; ' + it.k + '/' + it.n
+    : '&#9632; НОВИНИ &#183; ' + esc(it.title.toUpperCase()) + ' &#183; ' + hhmm(it.t) +
       ' &#183; ' + (news.i + 1 - skip) + '/' + (news.items.length - skip);
   news.i++;
   var r = $('tk-run'), vw = $('tk-view').offsetWidth;
@@ -1058,10 +1080,10 @@ function get(url, cb) {
 }
 
 function renderStatus() {
-  var d = new Date(state.lastOk);
+  var ok = hhmm(state.lastOk + state.serverSkew);
   var txt = state.lastFail > state.lastOk && Date.now() - state.lastOk > 120000
-    ? '&#9888; НЕМАЄ ЗВʼЯЗКУ' + (state.lastOk ? ' З ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) : '')
-    : 'ЗВʼЯЗОК OK &#183; ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    ? '&#9888; НЕМАЄ ЗВʼЯЗКУ' + (state.lastOk ? ' З ' + ok : '')
+    : 'ЗВʼЯЗОК OK &#183; ' + ok;
   $('status').innerHTML = txt;
 }
 
@@ -1152,7 +1174,10 @@ function loadAlerts() {
       chip.className = 'dim'; chip.innerHTML = 'ТРИВОГА: НЕМАЄ ДАНИХ &#183; ' + shortRegion(d && (d.place || d.region));
       return;
     }
-    state.serverSkew = d.now - Date.now();
+    if (!clock.synced) { // точний час ще не отримано (loadTime); тут відповідь із кешу — годиться лише проти великої похибки
+      var rough = d.now - Date.now();
+      state.serverSkew = Math.abs(rough) > 120000 ? rough : 0;
+    }
     if (state.alertWas && !d.active) state.allClearUntil = Date.now() + ALLCLEAR_MIN * 60000;
     if (d.active) state.allClearUntil = 0;
     state.alertWas = d.active;
@@ -1335,10 +1360,9 @@ function loadPanel() {
 // кожну перевірку (раз на хвилину) додаємо проміжок від попередньої, якщо тоді котел грів.
 // Лічильник зберігається на iPad і переживає перезавантаження сторінки.
 var RUN_GAP = 5 * 60000; // довша перерва в даних (iPad спав, немає звʼязку) — не рахуємо
-function dayKey(t) { var x = new Date(t); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); }
+function dayKey(t) { var x = kd(t); return x.getUTCFullYear() + '-' + pad(x.getUTCMonth() + 1) + '-' + pad(x.getUTCDate()); }
 function boilerTrack(heat) {
-  var now = Date.now(), today = dayKey(now), mid = new Date(now), b = null, i, id, l;
-  mid.setHours(0, 0, 0, 0); mid = mid.getTime();
+  var now = nowMs(), today = dayKey(now), mid = dayStart(now), b = null, i, id, l;
   try { b = JSON.parse(store('boiler-run') || 'null'); } catch (err) { b = null; }
   if (!b || typeof b !== 'object' || !b.s || !b.last) b = { day: today, s: {}, y: {}, last: {} };
   if (b.day !== today) { // нова доба: сьогоднішнє стає вчорашнім
@@ -1364,12 +1388,12 @@ function boilerTrack(heat) {
 }
 // Якщо Tuya не віддає добової статистики — рахуємо кВт·год самі: потужність × час між перевірками
 function meterTrack(m) {
-  var now = Date.now(), today = dayKey(now), b = null;
+  var now = nowMs(), today = dayKey(now), b = null;
   try { b = JSON.parse(store('meter-run') || 'null'); } catch (err) { b = null; }
   if (!b || b.day !== today || typeof b.kwh !== 'number') b = { day: today, kwh: 0, t: 0, p: 0 };
-  var mid = new Date(now); mid.setHours(0, 0, 0, 0);
+  var mid = dayStart(now);
   if (b.t && now - b.t <= RUN_GAP && now > b.t && typeof m.power === 'number') {
-    b.kwh += (b.p + m.power) / 2 * (now - Math.max(b.t, mid.getTime())) / 3600000 / 1000;
+    b.kwh += (b.p + m.power) / 2 * (now - Math.max(b.t, mid)) / 3600000 / 1000;
   }
   if (typeof m.power === 'number') { b.t = now; b.p = m.power; }
   store('meter-run', JSON.stringify(b));
@@ -1506,6 +1530,7 @@ setTimeout(renderAgenda, 3000); // після завантаження шриф�
 window.addEventListener('orientationchange', function () { setTimeout(function () { fit(); renderAgenda(); }, 300); }, false);
 tick();
 setInterval(tick, 1000);
+loadTime();     setInterval(loadTime, 10 * 60 * 1000);
 alarmRender();
 loadAlerts();   setInterval(loadAlerts, 30 * 1000);
 loadWeather();  setInterval(loadWeather, 10 * 60 * 1000);
@@ -1516,7 +1541,7 @@ setInterval(function () { if (news.on) loadNews(); }, 5 * 60 * 1000);
 if (store('news-mode') === '1') setNews(true);
 document.addEventListener('touchstart', function () {}, false);
 // iPad прокинувся / вкладка знову на екрані — одразу свіжі дані, а не через хвилину
-document.addEventListener('visibilitychange', function () { if (!document.hidden) { loadPanel(); loadAlerts(); } }, false);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { loadTime(); loadPanel(); loadAlerts(); } }, false);
 </script>
 </body>
 </html>

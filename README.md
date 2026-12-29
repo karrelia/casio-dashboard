@@ -107,7 +107,7 @@ sudo systemctl enable --now casio-dashboard
 | `CAL_NAME_N`, `CAL_ICS_N` | — | До 6 ICS-календарів |
 | `CAL_APPS_SCRIPT_URL` | — | Календар через Google Apps Script |
 | `DASH_SECRET` | — | Пароль дашборда: iPad попросить його один раз (захищає календар і блок «Енергія») |
-| `DASH_TZ` | Europe/Kyiv | Часовий пояс |
+| `DASH_TZ` | Europe/Kyiv | Часовий пояс. Годинник, дату й нічний режим дашборд бере із сервера (`/api/time`), тож годинник і пояс самого iPad не важливі |
 | `SMARTESS_USER`, `SMARTESS_PASSWORD` | — | Акаунт SmartESS: блок «Енергія» замість календаря |
 | `BATTERY_WH`, `BATTERY_RESERVE` | —, 10 | Ємність АКБ у Вт·год і резерв у %: для «ЗАПАС ≈ X ГОД» |
 | `BATTERY_SOC` | `lifepo4` | Відсоток заряду: за напругою по кривій `lifepo4` чи `lead` (свинцеві, AGM, GEL), `inverter` — як показує інвертор (той часто рахує за свинцевою кривою й для LiFePO4 занижує: 26,8 В → 60 % замість ≈90 %), або `monitor` — як показує монітор АКБ |
