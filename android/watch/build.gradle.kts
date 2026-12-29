@@ -15,8 +15,8 @@ android {
         applicationId = "ua.home.dashwatch"
         minSdk = 30 // Wear OS 3
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
         resValue("string", "default_url", (findProperty("watchUrl") as String?) ?: "")
     }
 
@@ -48,6 +48,7 @@ dependencies {
     implementation("androidx.work:work-runtime:2.9.1")
     implementation("androidx.wear.tiles:tiles:1.4.1")
     implementation("androidx.wear.protolayout:protolayout:1.2.1")
+    implementation("androidx.wear.watchface:watchface-complications-data-source:1.2.1")
     implementation("androidx.concurrent:concurrent-futures:1.2.0")
     implementation("com.google.guava:guava:33.3.1-android")
     testImplementation("junit:junit:4.13.2")

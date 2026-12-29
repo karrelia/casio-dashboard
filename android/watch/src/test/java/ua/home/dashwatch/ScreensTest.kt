@@ -132,4 +132,18 @@ class ScreensTest {
         srv.close(); t.join(2000)
         assertEquals(false, Store.refreshAlert(c)); assertEquals(3, asked.size)
     }
+
+    @Test fun complication() {
+        val res = c.resources; val t0 = java.time.Instant.now()
+        fun get() = SocComplication.build(c, androidx.wear.watchface.complications.data.ComplicationType.RANGED_VALUE)
+            as androidx.wear.watchface.complications.data.RangedValueComplicationData
+        put(data(on), null)
+        assertEquals(84f, get().value); assertEquals("84%", get().text!!.getTextAt(res, t0).toString()); assertEquals("АКБ", get().title!!.getTextAt(res, t0).toString())
+        val old = now - 7_200_000
+        put(data(on).replace("\"now\":$now", "\"now\":$old").replace("${now - 60000}", "$old"), null)
+        Store.p(c).edit().putLong("homeAt", old).commit()
+        assertEquals("старі дані — з часом", hhmm(old), get().title!!.getTextAt(res, t0).toString())
+        put(null, null); assertEquals("--", get().text!!.getTextAt(res, t0).toString())
+        assertEquals(null, SocComplication.build(c, androidx.wear.watchface.complications.data.ComplicationType.LONG_TEXT))
+    }
 }

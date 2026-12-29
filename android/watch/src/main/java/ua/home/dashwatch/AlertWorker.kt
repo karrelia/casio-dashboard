@@ -42,7 +42,7 @@ class AlertWorker(c: Context, p: WorkerParameters) : Worker(c, p) {
     }
 }
 
-/** Оновлення даних для плитки: сервер може відповідати довше, ніж система чекає на плитку. */
+/** Оновлення даних для плитки й циферблата: сервер може відповідати довше, ніж система чекає на плитку. */
 class TileWorker(c: Context, p: WorkerParameters) : Worker(c, p) {
     override fun doWork(): Result {
         val c = applicationContext
@@ -54,7 +54,16 @@ class TileWorker(c: Context, p: WorkerParameters) : Worker(c, p) {
     }
 
     companion object {
-        fun start(c: Context) = WorkManager.getInstance(c).enqueueUniqueWork("tile", ExistingWorkPolicy.KEEP,
+        /** Старе — оновити у фоні, але не частіше разу на хвилину, коли сервер недоступний. */
+        fun startIfStale(c: Context) {
+            val stale = Store.older(c, Store.ALERT, HomeTile.FRESH / 2) || (Store.secret(c).isNotEmpty() && Store.older(c, Store.HOME, HomeTile.FRESH / 2))
+            val now = System.currentTimeMillis()
+            if (!stale || now - Store.p(c).getLong("tileTry", 0) in 0..60_000) return
+            Store.p(c).edit().putLong("tileTry", now).apply()
+            start(c)
+        }
+
+        private fun start(c: Context) = WorkManager.getInstance(c).enqueueUniqueWork("tile", ExistingWorkPolicy.KEEP,
             OneTimeWorkRequestBuilder<TileWorker>().setConstraints(online).build())
     }
 }

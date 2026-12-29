@@ -30,13 +30,7 @@ import com.google.common.util.concurrent.ListenableFuture
 class HomeTile : TileService() {
     override fun onTileRequest(r: RequestBuilders.TileRequest): ListenableFuture<Tile> {
         // показуємо збережене одразу; старе — оновлюємо у фоні, після чого плитка перемалюється
-        val stale = Store.older(this, Store.ALERT, FRESH / 2) || (Store.secret(this).isNotEmpty() && Store.older(this, Store.HOME, FRESH / 2))
-        val tried = Store.p(this).getLong("tileTry", 0)
-        val now = System.currentTimeMillis()
-        if (stale && now - tried !in 0..60_000) { // не частіше разу на хвилину, коли сервер недоступний
-            Store.p(this).edit().putLong("tileTry", now).apply()
-            TileWorker.start(this)
-        }
+        TileWorker.startIfStale(this)
         return done(Tile.Builder().setResourcesVersion("1").setFreshnessIntervalMillis(FRESH)
             .setTileTimeline(Timeline.fromLayoutElement(layout(this))).build())
     }
@@ -47,9 +41,10 @@ class HomeTile : TileService() {
     private fun <T> done(x: T): ListenableFuture<T> = CallbackToFutureAdapter.getFuture { it.set(x); "tile" }
 
     companion object {
-        private const val FRESH = 10 * 60_000L
+        const val FRESH = 10 * 60_000L
 
-        fun update(c: Context) = getUpdater(c).requestUpdate(HomeTile::class.java)
+        /** Є нові дані: перемалювати плитку й віконце на циферблаті. */
+        fun update(c: Context) { getUpdater(c).requestUpdate(HomeTile::class.java); SocComplication.update(c) }
 
         private fun text(s: String, size: Float, color: Int) = Text.Builder().setText(s).setMaxLines(1)
             .setFontStyle(FontStyle.Builder().setSize(sp(size)).setColor(argb(color)).build()).build()
