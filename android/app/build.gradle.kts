@@ -15,8 +15,8 @@ android {
         applicationId = "ua.home.dashwidget"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 8
+        versionName = "1.7"
     }
 
     signingConfigs {
