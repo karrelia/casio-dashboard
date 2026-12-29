@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Watch" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <!-- провести праворуч — вийти, як у всіх застосунках Wear OS -->
+        <item name="android:windowSwipeToDismiss">true</item>
+    </style>
+</resources>
