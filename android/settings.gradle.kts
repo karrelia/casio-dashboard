@@ -7,3 +7,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "HomeWidget"
 include(":app")
+include(":watch")

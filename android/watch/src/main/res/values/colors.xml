@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- палітра «синій» дашборда, стиль «плоский» -->
+    <color name="screen">#0A1020</color>
+    <color name="off">#0E1E32</color>
+    <color name="border">#1A4070</color>
+    <color name="on">#70B8FF</color>
+    <color name="dim">#3A6A9A</color>
+    <color name="label">#30608F</color>
+    <color name="red">#E5302A</color>
+    <color name="yellow">#F5C518</color>
+</resources>

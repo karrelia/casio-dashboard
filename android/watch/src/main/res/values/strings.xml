@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Дім</string>
+    <string name="tile_name">Дім</string>
+    <string name="tile_desc">Заряд АКБ, мережа, навантаження і повітряна тривога</string>
+    <string name="soc_name">Дім · заряд АКБ</string>
+</resources>
